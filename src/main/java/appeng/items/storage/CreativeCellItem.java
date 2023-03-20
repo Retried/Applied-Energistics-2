@@ -19,16 +19,19 @@
 package appeng.items.storage;
 
 import java.util.List;
+import java.util.Optional;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item.Properties;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluid;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
 
 import appeng.api.client.AEStackRendering;
 import appeng.api.config.FuzzyMode;
@@ -37,8 +40,11 @@ import appeng.api.stacks.GenericStack;
 import appeng.api.storage.StorageCells;
 import appeng.api.storage.cells.ICellWorkbenchItem;
 import appeng.core.definitions.AEItems;
+import appeng.core.localization.GuiText;
+import appeng.core.localization.Tooltips;
 import appeng.items.AEBaseItem;
 import appeng.items.contents.CellConfig;
+import appeng.me.cells.CreativeCellHandler;
 import appeng.util.ConfigInventory;
 
 public class CreativeCellItem extends AEBaseItem implements ICellWorkbenchItem {
@@ -67,10 +73,21 @@ public class CreativeCellItem extends AEBaseItem implements ICellWorkbenchItem {
 
         if (inventory != null) {
             var cc = getConfigInventory(stack);
-            for (var key : cc.keySet()) {
-                lines.add(AEStackRendering.getDisplayName(key));
+            if (!cc.isEmpty()) {
+                if (Screen.hasShiftDown()) {
+                    for (var key : cc.keySet()) {
+                        lines.add(Tooltips.of(AEStackRendering.getDisplayName(key)));
+                    }
+                } else {
+                    lines.add(Tooltips.of(GuiText.PressShiftForFullList));
+                }
             }
         }
+    }
+
+    @Override
+    public Optional<TooltipComponent> getTooltipImage(ItemStack stack) {
+        return CreativeCellHandler.INSTANCE.getTooltipImage(stack);
     }
 
     public static ItemStack ofItems(ItemLike... items) {
