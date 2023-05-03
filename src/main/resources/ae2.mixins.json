@@ -13,7 +13,8 @@
     "EnchantmentHelperMixin",
     "ItemEntityMixin",
     "tests.StructureUtilsMixin",
-    "StructureTemplateMixin"
+    "StructureTemplateMixin",
+    "UnbreakingMixin"
   ],
   "client": [
     "unlitquad.ModelBakeryMixin",
