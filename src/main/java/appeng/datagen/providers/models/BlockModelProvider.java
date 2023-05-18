@@ -107,8 +107,8 @@ public class BlockModelProvider extends AE2BlockStateProvider {
                 makeId("block/vibration_chamber_front"),
                 makeId("block/vibration_chamber_back"),
                 makeId("block/vibration_chamber"),
-                makeId("block/vibration_chamber"),
-                makeId("block/vibration_chamber"));
+                makeId("block/vibration_chamber"))
+                .texture("particle", makeId("block/vibration_chamber"));
         var onModel = models().cube(
                 modelPath(AEBlocks.VIBRATION_CHAMBER) + "_on",
                 makeId("block/vibration_chamber_bottom"),
@@ -116,8 +116,8 @@ public class BlockModelProvider extends AE2BlockStateProvider {
                 makeId("block/vibration_chamber_front_on"),
                 makeId("block/vibration_chamber_back_on"),
                 makeId("block/vibration_chamber_on"),
-                makeId("block/vibration_chamber_on"),
-                makeId("block/vibration_chamber_on"));
+                makeId("block/vibration_chamber_on"))
+                .texture("particle", makeId("block/vibration_chamber_on"));
 
         getVariantBuilder(AEBlocks.VIBRATION_CHAMBER.block())
                 .partialState().with(VibrationChamberBlock.ACTIVE, true).setModels(new ConfiguredModel(onModel))

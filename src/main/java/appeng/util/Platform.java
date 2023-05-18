@@ -22,12 +22,14 @@ import java.text.DecimalFormat;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import javax.annotation.Nullable;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Iterables;
+import com.mojang.authlib.GameProfile;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -55,6 +57,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.fml.util.thread.SidedThreadGroups;
@@ -85,6 +88,8 @@ import appeng.util.helpers.P2PHelper;
 import appeng.util.prioritylist.IPartitionList;
 
 public class Platform {
+
+    private static final UUID DEFAULT_FAKE_PLAYER_UUID = UUID.fromString("60C173A5-E1E6-4B87-85B1-272CE424521D");
 
     @VisibleForTesting
     public static ThreadGroup serverThreadGroup = SidedThreadGroups.SERVER;
@@ -355,10 +360,14 @@ public class Platform {
         return false;
     }
 
-    public static Player getPlayer(ServerLevel level) {
+    public static Player getFakePlayer(ServerLevel level, @Nullable UUID playerUuid) {
         Objects.requireNonNull(level);
 
-        return FakePlayer.getOrCreate(level);
+        if (playerUuid == null) {
+            playerUuid = DEFAULT_FAKE_PLAYER_UUID;
+        }
+
+        return FakePlayerFactory.get(level, new GameProfile(playerUuid, "[AE2]"));
     }
 
     /**
