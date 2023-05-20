@@ -26,6 +26,7 @@ package appeng.api.networking;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import javax.annotation.Nonnegative;
 import javax.annotation.Nullable;
@@ -163,7 +164,14 @@ public interface IGridNode {
     int getOwningPlayerId();
 
     /**
-     * @return The power in AE/t that will be drained by this node.
+     * @return the UUID of the owners game profile. null if not known.
+     * @see appeng.api.features.IPlayerRegistry
+     */
+    @Nullable
+    UUID getOwningPlayerProfileId();
+
+    /**
+     * @return The power in AE/t that will be drained by this node. Non-negative.
      */
     @Nonnegative
     double getIdlePowerUsage();
