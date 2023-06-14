@@ -88,7 +88,8 @@ public final class TestPlots {
                 P2PTestPlots.class,
                 MemoryCardTestPlots.class,
                 PatternProviderLockModePlots.class,
-                SpatialTestPlots.class));
+                SpatialTestPlots.class,
+                QnbTestPlots.class));
     }
 
     private TestPlots() {
