@@ -131,6 +131,27 @@ public class ItemTagsProvider extends net.minecraft.data.tags.ItemTagsProvider i
                 .add(AEItems.CERTUS_QUARTZ_KNIFE.asItem())
                 .add(AEItems.NETHER_QUARTZ_KNIFE.asItem());
 
+        tag(Tags.Items.TOOLS_AXES)
+                .add(AEItems.CERTUS_QUARTZ_AXE.asItem())
+                .add(AEItems.NETHER_QUARTZ_AXE.asItem())
+                .add(AEItems.FLUIX_AXE.asItem());
+        tag(Tags.Items.TOOLS_HOES)
+                .add(AEItems.CERTUS_QUARTZ_HOE.asItem())
+                .add(AEItems.NETHER_QUARTZ_HOE.asItem())
+                .add(AEItems.FLUIX_HOE.asItem());
+        tag(Tags.Items.TOOLS_PICKAXES)
+                .add(AEItems.CERTUS_QUARTZ_PICK.asItem())
+                .add(AEItems.NETHER_QUARTZ_PICK.asItem())
+                .add(AEItems.FLUIX_PICK.asItem());
+        tag(Tags.Items.TOOLS_SHOVELS)
+                .add(AEItems.CERTUS_QUARTZ_SHOVEL.asItem())
+                .add(AEItems.NETHER_QUARTZ_SHOVEL.asItem())
+                .add(AEItems.FLUIX_SHOVEL.asItem());
+        tag(Tags.Items.TOOLS_SWORDS)
+                .add(AEItems.CERTUS_QUARTZ_SWORD.asItem())
+                .add(AEItems.NETHER_QUARTZ_SWORD.asItem())
+                .add(AEItems.FLUIX_SWORD.asItem());
+
         tag(AETags.METAL_INGOTS)
                 .addOptionalTag(new ResourceLocation("forge:ingots/copper"))
                 .addOptionalTag(new ResourceLocation("forge:ingots/tin"))
