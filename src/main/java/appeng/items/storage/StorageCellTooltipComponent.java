@@ -11,4 +11,10 @@ public record StorageCellTooltipComponent(List<ItemStack> upgrades,
         List<GenericStack> content,
         boolean hasMoreContent,
         boolean showAmounts) implements TooltipComponent {
+    /**
+     * Kept for addons compiled against earlier 1.19.2 versions.
+     */
+    public StorageCellTooltipComponent(List<ItemStack> upgrades, List<GenericStack> content, boolean hasMoreContent) {
+        this(upgrades, content, hasMoreContent, true);
+    }
 }
