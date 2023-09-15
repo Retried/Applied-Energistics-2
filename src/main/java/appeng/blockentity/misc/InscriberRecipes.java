@@ -26,6 +26,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
+import net.minecraftforge.items.ItemHandlerHelper;
 
 import appeng.core.AppEng;
 import appeng.core.definitions.AEItems;
@@ -92,7 +93,7 @@ public final class InscriberRecipes {
         }
 
         final Ingredient startingItem = Ingredient.of(input.copy());
-        final ItemStack renamedItem = input.copyWithCount(1);
+        final ItemStack renamedItem = ItemHandlerHelper.copyStackWithSize(input, 1);
 
         if (!name.isEmpty()) {
             renamedItem.setHoverName(Component.literal(name));
