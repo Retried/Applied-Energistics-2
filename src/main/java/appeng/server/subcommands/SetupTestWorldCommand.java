@@ -61,7 +61,7 @@ public class SetupTestWorldCommand implements ISubCommand {
                 return;
             }
 
-            var level = player.serverLevel();
+            var level = player.getLevel();
             if (!isSuperflatWorld(level)) {
                 sender.sendFailure(PlayerMessages.TestWorldNotInSuperflat.text());
                 return;
