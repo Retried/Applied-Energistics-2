@@ -1,6 +1,7 @@
 package appeng.menu.slot;
 
 import java.util.List;
+import java.util.function.Function;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -56,12 +57,13 @@ public class CellPartitionSlot extends FakeSlot implements IOptionalSlot {
     }
 
     @Override
-    public @Nullable List<Component> getCustomTooltip(ItemStack carriedItem) {
+    public @Nullable List<Component> getCustomTooltip(Function<ItemStack, List<Component>> getItemTooltip,
+            ItemStack carriedItem) {
         if (!canFitInsideCell(carriedItem)) {
             return List.of(Tooltips.of(GuiText.CantFitIncideStorageCell, Tooltips.RED));
         }
 
-        return super.getCustomTooltip(carriedItem);
+        return super.getCustomTooltip(getItemTooltip, carriedItem);
     }
 
     private boolean canFitInsideCell(ItemStack stack) {

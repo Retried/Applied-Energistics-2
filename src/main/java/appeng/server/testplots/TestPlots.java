@@ -92,7 +92,8 @@ public final class TestPlots {
                 PatternProviderLockModePlots.class,
                 SpatialTestPlots.class,
                 QnbTestPlots.class,
-                SubnetPlots.class));
+                SubnetPlots.class,
+                AnnihilationPlaneTests.class));
     }
 
     private TestPlots() {
