@@ -176,9 +176,9 @@ public final class TinyTNTPrimedEntity extends PrimedTnt implements IEntityAddit
                                     .max(block.getExplosionResistance(state, this.level, point, ex), fluidResistance);
                             strength -= (resistance + 0.3F) * 0.11f;
 
-                            if (strength > 0.01 && state.getMaterial() != Material.AIR) {
-                                if (block.dropFromExplosion(ex)) {
-                                    block.dropResources(state, this.level, point);
+                            if (strength > 0.01 && !state.isAir()) {
+                                if (state.canDropFromExplosion(this.level, point, ex)) {
+                                    Block.dropResources(state, this.level, point, this.level.getBlockEntity(point));
                                 }
 
                                 level.setBlock(point, Blocks.AIR.defaultBlockState(), 3);
