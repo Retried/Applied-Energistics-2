@@ -35,6 +35,7 @@ public class BlockModelProvider extends AE2BlockStateProvider {
         builtInModel(AEBlocks.QUARTZ_GLASS, true);
         builtInModel(AEBlocks.CABLE_BUS);
         builtInModel(AEBlocks.PAINT);
+        crystalResonanceGenerator();
         builtInBlockModel("drive");
         builtInBlockModel("spatial_pylon");
         builtInBlockModel("qnb/qnb_formed");
@@ -97,6 +98,12 @@ public class BlockModelProvider extends AE2BlockStateProvider {
         // Both use the same mysterious cube model
         simpleBlockAndItem(AEBlocks.MYSTERIOUS_CUBE, models().getExistingFile(makeId("block/mysterious_cube")));
         simpleBlockAndItem(AEBlocks.NOT_SO_MYSTERIOUS_CUBE, models().getExistingFile(makeId("block/mysterious_cube")));
+    }
+
+    private void crystalResonanceGenerator() {
+        // The rotation is applied by the auto-rotating model
+        var modelFile = models().getExistingFile(makeId("block/crystal_resonance_generator"));
+        simpleBlockAndItem(AEBlocks.CRYSTAL_RESONANCE_GENERATOR, modelFile);
     }
 
     private void vibrationChamber() {

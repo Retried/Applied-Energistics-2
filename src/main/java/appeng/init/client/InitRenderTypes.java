@@ -45,6 +45,7 @@ public final class InitRenderTypes {
             AEBlocks.QUARTZ_FIXTURE,
             AEBlocks.LIGHT_DETECTOR,
             AEBlocks.WIRELESS_ACCESS_POINT,
+            AEBlocks.CRYSTAL_RESONANCE_GENERATOR,
             AEBlocks.PAINT,
             AEBlocks.QUANTUM_RING,
             AEBlocks.QUANTUM_LINK,

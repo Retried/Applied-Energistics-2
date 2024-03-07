@@ -37,6 +37,7 @@ import net.minecraftforge.api.distmarker.OnlyIn;
 import appeng.api.util.IOrientable;
 import appeng.api.util.IOrientableBlock;
 import appeng.block.misc.LightDetectorBlock;
+import appeng.block.networking.CrystalResonanceGeneratorBlock;
 import appeng.block.networking.WirelessBlock;
 import appeng.blockentity.AEBaseBlockEntity;
 
@@ -85,7 +86,8 @@ public class AEBaseBlockItem extends BlockItem {
         Player player = context.getPlayer();
 
         if (this.blockType instanceof AEBaseEntityBlock) {
-            if (this.blockType instanceof LightDetectorBlock) {
+            if (this.blockType instanceof LightDetectorBlock
+                    || this.blockType instanceof CrystalResonanceGeneratorBlock) {
                 up = side;
                 if (up == Direction.UP || up == Direction.DOWN) {
                     forward = Direction.SOUTH;

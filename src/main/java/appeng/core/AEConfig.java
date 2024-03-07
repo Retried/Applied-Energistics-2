@@ -289,6 +289,10 @@ public final class AEConfig {
         CLIENT.terminalStyle.set(setting);
     }
 
+    public double getCrystalResonanceGeneratorRate() {
+        return COMMON.crystalResonanceGeneratorRate.get();
+    }
+
     public void save() {
     }
 
@@ -678,6 +682,7 @@ public final class AEConfig {
         // Power Ratios
         public final DoubleOption powerRatioForgeEnergy;
         public final DoubleOption powerUsageMultiplier;
+        public final DoubleOption crystalResonanceGeneratorRate;
 
         // Vibration Chamber
         public final DoubleOption vibrationChamberBaseEnergyPerFuelTick;
@@ -772,6 +777,8 @@ public final class AEConfig {
             ConfigSection PowerRatios = root.subsection("PowerRatios");
             powerRatioForgeEnergy = PowerRatios.addDouble("ForgeEnergy", DEFAULT_FE_EXCHANGE);
             powerUsageMultiplier = PowerRatios.addDouble("UsageMultiplier", 1.0, 0.01, Double.MAX_VALUE);
+            crystalResonanceGeneratorRate = PowerRatios.addDouble("CrystalResonanceGeneratorRate", 5, 0, 1000000,
+                    "How much energy a crystal resonance generator generates per tick.");
 
             ConfigSection Condenser = root.subsection("Condenser");
             condenserMatterBallsPower = Condenser.addInt("MatterBalls", 256);
