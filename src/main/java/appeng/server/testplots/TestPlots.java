@@ -90,6 +90,7 @@ public final class TestPlots {
                 P2PTestPlots.class,
                 MemoryCardTestPlots.class,
                 PatternProviderLockModePlots.class,
+                PatternProviderPlots.class,
                 SpatialTestPlots.class,
                 QnbTestPlots.class,
                 SubnetPlots.class,
