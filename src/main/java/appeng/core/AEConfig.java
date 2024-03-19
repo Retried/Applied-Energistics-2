@@ -777,7 +777,7 @@ public final class AEConfig {
             ConfigSection PowerRatios = root.subsection("PowerRatios");
             powerRatioForgeEnergy = PowerRatios.addDouble("ForgeEnergy", DEFAULT_FE_EXCHANGE);
             powerUsageMultiplier = PowerRatios.addDouble("UsageMultiplier", 1.0, 0.01, Double.MAX_VALUE);
-            crystalResonanceGeneratorRate = PowerRatios.addDouble("CrystalResonanceGeneratorRate", 5, 0, 1000000,
+            crystalResonanceGeneratorRate = PowerRatios.addDouble("CrystalResonanceGeneratorRate", 20, 0, 1000000,
                     "How much energy a crystal resonance generator generates per tick.");
 
             ConfigSection Condenser = root.subsection("Condenser");
