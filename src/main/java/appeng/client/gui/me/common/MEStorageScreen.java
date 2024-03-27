@@ -444,8 +444,8 @@ public class MEStorageScreen<C extends MEStorageMenu>
                     var sprite = minecraft.getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
                             .apply(AppEng.makeId("block/molecular_assembler_lights"));
                     Blitter.sprite(sprite)
-                            .src(sprite.getX() + 2, sprite.getY() + 2, sprite.contents().width() - 4,
-                                    sprite.contents().height() - 4)
+                            .src(sprite.getX() + 2, sprite.getY() + 2, sprite.getWidth() - 4,
+                                    sprite.getHeight() - 4)
                             .dest(slot.x - 1, slot.y - 1, 18, 18)
                             .blit(poseStack, getBlitOffset());
                 }
