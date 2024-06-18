@@ -74,6 +74,7 @@ public class QuantumBridgeBlockEntity extends AENetworkInvBlockEntity
         this.getMainNode().setExposedOnSides(EnumSet.noneOf(Direction.class));
         this.getMainNode().setFlags(GridFlags.DENSE_CAPACITY);
         this.getMainNode().setIdlePowerUsage(22);
+        onGridConnectableSidesChanged();
     }
 
     @Override
