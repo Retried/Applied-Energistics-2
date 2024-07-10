@@ -599,6 +599,10 @@ public class PatternAccessTermScreen<C extends PatternAccessTermMenu> extends AE
         blit(poseStack, offsetX, offsetY, srcRect.getX(), srcRect.getY(), srcRect.getWidth(), srcRect.getHeight());
     }
 
+    protected int getVisibleRows() {
+        return visibleRows;
+    }
+
     sealed interface Row {
     }
 
