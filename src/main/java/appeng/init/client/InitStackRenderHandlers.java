@@ -65,7 +65,7 @@ public class InitStackRenderHandlers {
         @Override
         public void drawInGui(Minecraft minecraft, PoseStack poseStack, int x, int y, int zIndex,
                 AEItemKey stack) {
-            ItemStack displayStack = stack.toStack();
+            ItemStack displayStack = stack.getReadOnlyStack();
             // The item renderer uses this global stack, so we have to apply the current transform to it.
             var globalStack = RenderSystem.getModelViewStack();
             globalStack.pushPose();
@@ -94,7 +94,7 @@ public class InitStackRenderHandlers {
             // Rotate the normal matrix a little for nicer lighting.
             poseStack.last().normal().mul(Vector3f.XN.rotationDegrees(45f));
 
-            Minecraft.getInstance().getItemRenderer().renderStatic(what.toStack(), ItemTransforms.TransformType.GUI,
+            Minecraft.getInstance().getItemRenderer().renderStatic(what.getReadOnlyStack(), ItemTransforms.TransformType.GUI,
                     combinedLight, OverlayTexture.NO_OVERLAY, poseStack, buffers, 0);
 
             poseStack.popPose();
@@ -102,13 +102,13 @@ public class InitStackRenderHandlers {
 
         @Override
         public Component getDisplayName(AEItemKey stack) {
-            return stack.toStack().getHoverName();
+            return stack.getDisplayName();
         }
 
         @Override
         public List<Component> getTooltip(AEItemKey stack) {
             try {
-                return stack.toStack().getTooltipLines(Minecraft.getInstance().player,
+                return stack.getReadOnlyStack().getTooltipLines(Minecraft.getInstance().player,
                         Minecraft.getInstance().options.advancedItemTooltips ? TooltipFlag.Default.ADVANCED
                                 : TooltipFlag.Default.NORMAL);
             } catch (Exception e) {
