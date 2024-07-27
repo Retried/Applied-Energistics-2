@@ -8,6 +8,7 @@ import net.minecraft.data.DataGenerator;
 import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.data.recipes.ShapelessRecipeBuilder;
+import net.minecraft.data.recipes.SpecialRecipeBuilder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Items;
@@ -24,6 +25,8 @@ import appeng.core.definitions.AEParts;
 import appeng.core.definitions.ItemDefinition;
 import appeng.datagen.providers.tags.ConventionTags;
 import appeng.items.tools.powered.PortableCellItem;
+import appeng.recipes.game.AddItemUpgradeRecipe;
+import appeng.recipes.game.RemoveItemUpgradeRecipe;
 import appeng.recipes.game.StorageCellUpgradeRecipe;
 
 public class CraftingRecipes extends AE2RecipeProvider {
@@ -35,6 +38,8 @@ public class CraftingRecipes extends AE2RecipeProvider {
     protected void buildAE2CraftingRecipes(Consumer<FinishedRecipe> consumer) {
 
         storageCellUpgradeRecipes(consumer);
+
+        itemUpgradeRecipe(consumer);
 
         // ====================================================
         // Basic Cards
@@ -997,6 +1002,13 @@ public class CraftingRecipes extends AE2RecipeProvider {
                         recipeId, inputCell, inputComponent, resultCell, resultComponent)));
             }
         }
+    }
+
+    private void itemUpgradeRecipe(Consumer<FinishedRecipe> consumer) {
+        SpecialRecipeBuilder.special(AddItemUpgradeRecipe.SERIALIZER)
+                .save(consumer, AppEng.makeId("add_item_upgrade").toString());
+        SpecialRecipeBuilder.special(RemoveItemUpgradeRecipe.SERIALIZER)
+                .save(consumer, AppEng.makeId("remove_item_upgrade").toString());
     }
 
     private void portableCell(Consumer<FinishedRecipe> consumer, ItemDefinition<PortableCellItem> cell) {
