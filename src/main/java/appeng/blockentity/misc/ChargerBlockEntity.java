@@ -216,7 +216,7 @@ public class ChargerBlockEntity extends AENetworkPowerBlockEntity implements IGr
                         changed = true;
                     }
                 }
-            } else if (this.getInternalCurrentPower() > POWER_THRESHOLD
+            } else if (this.getInternalCurrentPower() >= POWER_THRESHOLD
                     && ChargerRecipes.findRecipe(level, myItem) != null) {
                 this.working = true;
                 if (Platform.getRandomFloat() > 0.8f) {
