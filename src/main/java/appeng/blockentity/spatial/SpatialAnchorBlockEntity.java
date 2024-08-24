@@ -337,12 +337,10 @@ public class SpatialAnchorBlockEntity extends AENetworkBlockEntity
         ServerLevel level = this.getServerLevel();
         boolean forced = ChunkLoadingService.getInstance().forceChunk(level, this.getBlockPos(), chunkPos, true);
 
-        if (forced) {
-            this.chunks.add(chunkPos);
+        if (forced && this.chunks.add(chunkPos)) {
+            this.updatePowerConsumption();
+            markForClientUpdate();
         }
-
-        this.updatePowerConsumption();
-        this.markForUpdate();
 
         return forced;
     }
@@ -351,12 +349,10 @@ public class SpatialAnchorBlockEntity extends AENetworkBlockEntity
         ServerLevel level = this.getServerLevel();
         boolean removed = ChunkLoadingService.getInstance().releaseChunk(level, this.getBlockPos(), chunkPos, true);
 
-        if (removed && remove) {
-            this.chunks.remove(chunkPos);
+        if (removed && remove && this.chunks.remove(chunkPos)) {
+            this.updatePowerConsumption();
+            markForClientUpdate();
         }
-
-        this.updatePowerConsumption();
-        this.markForUpdate();
 
         return removed;
     }
