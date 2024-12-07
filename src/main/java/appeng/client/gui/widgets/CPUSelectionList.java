@@ -115,7 +115,7 @@ public class CPUSelectionList extends GuiComponent implements ICompositeWidget {
                                 Tooltips.ofAmount(currentJob)).append(" ").append(currentJob.what().getDisplayName()));
                 tooltipLines.add(
                         ButtonToolTips.CpuStatusCraftedIn.text(
-                                Tooltips.ofNumber(cpu.progress()),
+                                Tooltips.ofPercent(cpu.progress()),
                                 Tooltips.ofDuration(cpu.elapsedTimeNanos(), TimeUnit.NANOSECONDS)));
             }
             return new Tooltip(tooltipLines);
@@ -215,8 +215,8 @@ public class CPUSelectionList extends GuiComponent implements ICompositeWidget {
                 infoBar.add(currentJob.what(), 0.6f);
 
                 // Draw a bar at the bottom of the button to indicate job progress
-                var progress = (int) (cpu.progress() * (buttonBg.getSrcWidth() - 1) / Math.max(1, cpu.totalItems()));
-                fill(poseStack,
+                var progress = (int) (cpu.progress() * (buttonBg.getSrcWidth() - 1));
+                fill(poseStack, 
                         x + 1,
                         y + buttonBg.getSrcHeight() - 2,
                         x + progress,
