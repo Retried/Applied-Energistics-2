@@ -94,6 +94,7 @@ public final class TestPlots {
                 SpatialTestPlots.class,
                 QnbTestPlots.class,
                 SubnetPlots.class,
+                ChannelTests.class,
                 AnnihilationPlaneTests.class));
     }
 
