@@ -18,6 +18,7 @@
 
 package appeng.core.sync;
 
+import appeng.core.sync.packets.QuickMovePatternPacket;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
@@ -113,7 +114,9 @@ public class BasePacketHandler {
 
         CRAFTING_JOB_STATUS(CraftingJobStatusPacket.class, CraftingJobStatusPacket::new),
 
-        PART_PLACEMENT_OPPOSITE(PartPlacementOppositePacket.class, PartPlacementOppositePacket::new);
+        PART_PLACEMENT_OPPOSITE(PartPlacementOppositePacket.class, PartPlacementOppositePacket::new),
+
+        QUICK_MOVE_PATTERN(QuickMovePatternPacket.class, QuickMovePatternPacket::new);
 
         private final Function<FriendlyByteBuf, BasePacket> factory;
 

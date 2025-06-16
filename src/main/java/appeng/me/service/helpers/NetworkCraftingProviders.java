@@ -66,7 +66,6 @@ public class NetworkCraftingProviders {
         var state = new ProviderState(provider);
         state.mount(this);
         globalProviders.add(state);
-        setLastModifiedOnTick();
     }
 
     public void removeProvider(IGridNode node) {
@@ -86,7 +85,6 @@ public class NetworkCraftingProviders {
             if (state.provider == provider) {
                 it.remove();
                 state.unmount(this);
-                setLastModifiedOnTick();
             }
         }
     }

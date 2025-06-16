@@ -18,11 +18,14 @@
 
 package appeng.client.gui.me.patternaccess;
 
+import appeng.core.sync.packets.QuickMovePatternPacket;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -324,6 +327,21 @@ public class PatternAccessTermScreen<C extends PatternAccessTermMenu> extends AE
                 NetworkHandler.instance().sendToServer(p);
             }
 
+            return;
+        }
+
+        if (clickType == ClickType.QUICK_MOVE && slot != null && menu.isPlayerSideSlot(slot)
+                && PatternDetailsHelper.isEncodedPattern(slot.getItem())) {
+            Set<Long> visiblePatternContainers = new LinkedHashSet<>();
+            for (var row : this.rows) {
+                if (row instanceof SlotsRow slotsRow) {
+                    visiblePatternContainers.add(slotsRow.container.getServerId());
+                }
+            }
+
+            var packet = new QuickMovePatternPacket(
+                    menu.containerId, slot.index, List.copyOf(visiblePatternContainers));
+            NetworkHandler.instance().sendToServer(packet);
             return;
         }
 
