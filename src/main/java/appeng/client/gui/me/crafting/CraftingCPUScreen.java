@@ -55,6 +55,7 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
     private final CraftingStatusTableRenderer table;
 
     private final Button cancel;
+    private final Button suspend;
 
     private final Scrollbar scrollbar;
 
@@ -70,6 +71,7 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
         this.scrollbar = widgets.addScrollBar("scrollbar");
 
         this.cancel = this.widgets.addButton("cancel", GuiText.Cancel.text(), menu::cancelCrafting);
+        this.suspend = this.widgets.addButton("suspend", GuiText.Suspend.text(), menu::toggleScheduling);
 
         this.schedulingModeButton = new ServerSettingToggleButton<>(Settings.CPU_SELECTION_MODE,
                 CpuSelectionMode.ANY);
@@ -119,6 +121,7 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
     @Override
     public void render(PoseStack poseStack, int mouseX, int mouseY, float btn) {
         this.cancel.active = !getVisualEntries().isEmpty();
+        this.suspend.active = this.cancel.active;
 
         super.render(poseStack, mouseX, mouseY, btn);
     }
@@ -182,7 +185,9 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
                 status.getElapsedTime(),
                 status.getRemainingItemCount(),
                 status.getStartItemCount(),
-                sortedEntries);
+                sortedEntries,
+                status.isSuspended());
+        this.suspend.setMessage(status.isSuspended() ? GuiText.Resume.text() : GuiText.Suspend.text());
     }
 
 }
