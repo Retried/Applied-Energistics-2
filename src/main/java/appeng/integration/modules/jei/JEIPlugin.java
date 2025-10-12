@@ -11,6 +11,8 @@ import javax.annotation.Nullable;
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.vertex.PoseStack;
 
+import org.jetbrains.annotations.NotNull;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.core.Registry;
@@ -50,6 +52,8 @@ import appeng.core.definitions.ItemDefinition;
 import appeng.core.localization.GuiText;
 import appeng.core.localization.ItemModText;
 import appeng.integration.abstraction.IJEI;
+import appeng.integration.abstraction.ItemListMod;
+import appeng.integration.abstraction.ItemListModAdapter;
 import appeng.integration.abstraction.JEIFacade;
 import appeng.integration.modules.jei.transfer.EncodePatternTransferHandler;
 import appeng.integration.modules.jei.transfer.UseCraftingRecipeTransfer;
@@ -67,6 +71,8 @@ public class JEIPlugin implements IModPlugin {
     public static final ResourceLocation TEXTURE = AppEng.makeId("textures/guis/jei.png");
 
     private static final ResourceLocation ID = new ResourceLocation(AppEng.MOD_ID, "core");
+
+    private static IJeiRuntime jeiRuntime;
 
     public JEIPlugin() {
         IngredientConverters.register(new ItemIngredientConverter());
@@ -252,7 +258,9 @@ public class JEIPlugin implements IModPlugin {
     }
 
     @Override
-    public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
+    public void onRuntimeAvailable(@NotNull IJeiRuntime jeiRuntime) {
+        JEIPlugin.jeiRuntime = jeiRuntime;
+        ItemListMod.setAdapter(new JeiItemListModAdapter(jeiRuntime));
         JEIFacade.setInstance(new JeiRuntimeAdapter(jeiRuntime));
         this.hideDebugTools(jeiRuntime);
 
@@ -266,6 +274,7 @@ public class JEIPlugin implements IModPlugin {
     public void onRuntimeUnavailable() {
         // Free memory potentially held by JEI
         JEIFacade.setInstance(new IJEI.Stub());
+        ItemListMod.setAdapter(ItemListModAdapter.none());
     }
 
     private void hideDebugTools(IJeiRuntime jeiRuntime) {
@@ -299,5 +308,9 @@ public class JEIPlugin implements IModPlugin {
         }
 
         screen.renderTooltip(poseStack, textLines, Optional.empty(), x, y);
+    }
+
+    public static IJeiRuntime instance() {
+        return jeiRuntime;
     }
 }

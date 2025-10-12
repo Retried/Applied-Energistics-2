@@ -116,6 +116,7 @@ dependencies {
     // compile against provided APIs
     compileOnly fg.deobf("mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}")
     compileOnly fg.deobf("mezz.jei:jei-${jei_minecraft_version}-forge-api:${jei_version}")
+    compileOnly fg.deobf("maven.modrinth:emi:${emi_version}")
 
     // Always depend on the REI API to compile
     if (project.runtime_itemlist_mod == "jei") {

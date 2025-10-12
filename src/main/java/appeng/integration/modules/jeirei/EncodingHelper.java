@@ -11,7 +11,7 @@ import java.util.function.Predicate;
 import com.google.common.math.LongMath;
 
 import org.apache.commons.lang3.tuple.Pair;
-import org.jetbrains.annotations.Nullable;
+import javax.annotation.Nullable;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
@@ -79,8 +79,7 @@ public final class EncodingHelper {
             var slot = slots[i];
             var stack = (i < encodedInputs.size()) ? GenericStack.wrapInItemStack(encodedInputs.get(i))
                     : ItemStack.EMPTY;
-            NetworkHandler.instance().sendToServer(new InventoryActionPacket(
-                    InventoryAction.SET_FILTER, slot.index, stack));
+            slot.setFilterTo(stack);
         }
     }
 
