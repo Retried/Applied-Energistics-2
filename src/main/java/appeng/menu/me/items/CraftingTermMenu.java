@@ -319,5 +319,7 @@ public class CraftingTermMenu extends MEStorageMenu implements IMenuCraftingPack
                 }
             }
         }
+
+        slotsChanged(craftingGridInv.toContainer());
     }
 }
