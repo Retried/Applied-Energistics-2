@@ -96,7 +96,8 @@ public final class TestPlots {
                 QnbTestPlots.class,
                 SubnetPlots.class,
                 ChannelTests.class,
-                AnnihilationPlaneTests.class));
+                AnnihilationPlaneTests.class,
+                IOPortTestPlots.class));
     }
 
     private TestPlots() {
