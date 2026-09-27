@@ -118,6 +118,9 @@ public class CPUSelectionList extends GuiComponent implements ICompositeWidget {
                                 Tooltips.ofPercent(cpu.progress()),
                                 Tooltips.ofDuration(cpu.elapsedTimeNanos(), TimeUnit.NANOSECONDS)));
             }
+            if (cpu.isSuspended()) {
+                tooltipLines.add(ButtonToolTips.CpuStatusSuspended.text().withStyle(ChatFormatting.YELLOW));
+            }
             return new Tooltip(tooltipLines);
         }
         return null;
@@ -213,6 +216,10 @@ public class CPUSelectionList extends GuiComponent implements ICompositeWidget {
                 infoBar.add(craftAmt, textColor.toARGB(), 0.6f);
                 infoBar.addSpace(1);
                 infoBar.add(currentJob.what(), 0.6f);
+                if (cpu.isSuspended()) {
+                    infoBar.addSpace(1);
+                    infoBar.add(Icon.SUSPENDED, 0.6f);
+                }
 
                 // Draw a bar at the bottom of the button to indicate job progress
                 var progress = (int) (cpu.progress() * (buttonBg.getSrcWidth() - 1));

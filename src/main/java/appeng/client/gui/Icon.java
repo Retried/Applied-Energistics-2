@@ -194,6 +194,7 @@ public enum Icon {
     SCHEDULING_RANDOM(32, 240),
     OVERLAY_OFF(48, 240),
     OVERLAY_ON(64, 240),
+    SUSPENDED(80, 240),
     TOOLBAR_BUTTON_BACKGROUND(240, 240);
 
     public final int x;

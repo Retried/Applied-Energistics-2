@@ -736,11 +736,12 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
             tooltip = new ArrayList<>();
             tooltip.add(GuiText.AdjacentToDifferentMachines.text().withStyle(ChatFormatting.BOLD));
             // If all groups share the same icon use that
-            icon = groups.getFirst().icon();
+            var sharedIcon = groups.iterator().next().icon();
+            if (sharedIcon != null && groups.stream()
+                    .allMatch(group -> group.icon() != null && group.icon().getId().equals(sharedIcon.getId()))) {
+                icon = sharedIcon;
+            }
             for (var group : groups) {
-                if (!icon.getId().equals(group.icon().getId())) {
-                    icon = this.host.getTerminalIcon();
-                }
                 tooltip.add(group.name());
                 for (var line : group.tooltip()) {
                     tooltip.add(Component.literal("  ").append(line));
