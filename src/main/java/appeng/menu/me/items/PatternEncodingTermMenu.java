@@ -46,6 +46,7 @@ import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.inventories.InternalInventory;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
+import appeng.api.storage.StorageHelper;
 import appeng.client.gui.Icon;
 import appeng.client.gui.me.items.PatternEncodingTermScreen;
 import appeng.core.definitions.AEItems;
@@ -277,21 +278,41 @@ public class PatternEncodingTermMenu extends MEStorageMenu implements IMenuCraft
                 return;
             } // if nothing is there we should snag a new pattern.
             else if (encodeOutput.isEmpty()) {
+                this.refillBlank();
                 var blankPattern = this.blankPatternSlot.getItem();
                 if (!isPattern(blankPattern)) {
                     return; // no blanks.
                 }
 
-                // remove one, and clear the input slot.
+                // remove one, and try to pull another if needed
                 blankPattern.shrink(1);
                 if (blankPattern.getCount() <= 0) {
-                    this.blankPatternSlot.set(ItemStack.EMPTY);
+                    this.refillBlank();
                 }
             }
 
             this.encodedPatternSlot.set(encodedPattern);
         } else {
             clearPattern();
+        }
+    }
+
+    /**
+     * Refills the blank pattern slot if it is empty by pulling one from the network storage.
+     */
+    public void refillBlank() {
+        if (this.blankPatternSlot.getItem().isEmpty()) {
+            long extracted = 0;
+            if (canInteractWithGrid()) {
+                extracted = StorageHelper.poweredExtraction(powerSource, storage, AEItemKey.of(AEItems.BLANK_PATTERN),
+                        1, getActionSource());
+            }
+
+            if (extracted > 0) {
+                this.blankPatternSlot.set(AEItems.BLANK_PATTERN.stack((int) extracted));
+            } else {
+                this.blankPatternSlot.set(ItemStack.EMPTY);
+            }
         }
     }
 
