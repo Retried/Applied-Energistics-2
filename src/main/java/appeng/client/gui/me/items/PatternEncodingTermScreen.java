@@ -94,31 +94,31 @@ public class PatternEncodingTermScreen<C extends PatternEncodingTermMenu> extend
         }
     }
 
+    /**
+     * Using the Pick Block binding on a processing pattern slot opens the amount entry dialog.
+     */
     @Override
-    public boolean mouseClicked(double xCoord, double yCoord, int btn) {
-        // handler for middle mouse button crafting in survival mode
-        if (this.minecraft.options.keyPickItem.matchesMouse(btn)) {
-            var slot = this.findSlot(xCoord, yCoord);
-            if (menu.canModifyAmountForSlot(slot)) {
-                var currentStack = GenericStack.fromItemStack(slot.getItem());
-                if (currentStack != null) {
-                    var screen = new SetProcessingPatternAmountScreen<>(
-                            this,
-                            currentStack,
-                            newStack -> NetworkHandler.instance().sendToServer(new InventoryActionPacket(
-                                    InventoryAction.SET_FILTER, slot.index,
-                                    GenericStack.wrapInItemStack(newStack))));
-                    switchToScreen(screen);
-                    return true;
-                }
+    protected boolean handlePickBlock(Slot slot) {
+        if (menu.canModifyAmountForSlot(slot)) {
+            var currentStack = GenericStack.fromItemStack(slot.getItem());
+            if (currentStack != null) {
+                var screen = new SetProcessingPatternAmountScreen<>(
+                        this,
+                        currentStack,
+                        newStack -> NetworkHandler.instance().sendToServer(new InventoryActionPacket(
+                                InventoryAction.SET_FILTER, slot.index,
+                                GenericStack.wrapInItemStack(newStack))));
+                switchToScreen(screen);
+                return true;
             }
         }
 
-        return super.mouseClicked(xCoord, yCoord, btn);
+        return super.handlePickBlock(slot);
     }
 
     /**
-     * When in processing mode, show a hint in the tooltip that middle-click will open the amount entry dialog.
+     * When in processing mode, show a hint in the tooltip that the Pick Block binding will open the amount entry
+     * dialog.
      */
     @Override
     protected void renderTooltip(PoseStack poseStack, int x, int y) {
@@ -128,7 +128,8 @@ public class PatternEncodingTermScreen<C extends PatternEncodingTermMenu> extend
             if (unwrapped != null) {
                 itemTooltip.add(Tooltips.getAmountTooltip(ButtonToolTips.Amount, unwrapped));
             }
-            itemTooltip.add(Tooltips.getSetAmountTooltip());
+            var pickKey = minecraft.options.keyPickItem.getTranslatedKeyMessage();
+            itemTooltip.add(Tooltips.getSetAmountTooltip(pickKey));
             drawTooltip(poseStack, x, y, itemTooltip);
         } else {
             super.renderTooltip(poseStack, x, y);
