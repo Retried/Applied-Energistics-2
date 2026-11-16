@@ -101,6 +101,17 @@ public interface PlotBuilder {
         addBuildAction(new PartCustomizer<>(bb(bb), side, part, partCustomizer));
     }
 
+    /**
+     * Places a part using an item stack that can be customized, i.e. to add enchantments. The stack's tag is
+     * imported into the part like when placing the item in the world.
+     */
+    default void partItem(String bb,
+            Direction side,
+            ItemDefinition<? extends PartItem<?>> part,
+            Consumer<ItemStack> stackCustomizer) {
+        addBuildAction(new PlacePart(bb(bb), part.asItem(), side, stackCustomizer));
+    }
+
     default <T extends IPart> void facade(String bb,
             Direction side,
             ItemLike item) {
