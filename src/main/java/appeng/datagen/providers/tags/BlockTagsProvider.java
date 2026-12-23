@@ -54,7 +54,13 @@ public class BlockTagsProvider extends net.minecraft.data.tags.BlockTagsProvider
                         AEBlocks.QUARTZ_VIBRANT_GLASS.block())
                 .addTag(ConventionTags.STAINED_GLASS_BLOCK);
         tag(AETags.GROWTH_ACCELERATABLE)
-                .addTag(ConventionTags.BUDDING_BLOCKS_BLOCKS);
+                // TODO: Should all be in some conventional tag
+                .add(Blocks.BAMBOO_SAPLING, Blocks.BAMBOO, Blocks.SUGAR_CANE, Blocks.VINE,
+                        Blocks.TWISTING_VINES, Blocks.WEEPING_VINES, Blocks.CAVE_VINES, Blocks.SWEET_BERRY_BUSH,
+                        Blocks.NETHER_WART, Blocks.KELP, Blocks.COCOA)
+                .addTag(ConventionTags.BUDDING_BLOCKS_BLOCKS)
+                .addTag(ConventionTags.CROPS)
+                .addTag(ConventionTags.SAPLINGS);
 
         // Only provide amethyst in the budding tag since that's the one we use; the other tags are for other mods
         tag(ConventionTags.BUDDING_BLOCKS_BLOCKS)
