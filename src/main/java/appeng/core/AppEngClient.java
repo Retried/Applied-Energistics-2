@@ -25,6 +25,9 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -49,6 +52,7 @@ import net.minecraftforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
 import net.minecraftforge.client.event.TextureStitchEvent;
+import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -75,7 +79,9 @@ import appeng.client.render.tesr.SkyChestTESR;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.MouseWheelPacket;
+import appeng.core.sync.packets.PartPlacementOppositePacket;
 import appeng.helpers.IMouseWheelItem;
+import appeng.parts.PartPlacement;
 import appeng.hooks.BlockAttackHook;
 import appeng.hooks.RenderBlockOutlineHook;
 import appeng.hotkeys.HotkeyActions;
@@ -112,6 +118,10 @@ public class AppEngClient extends AppEngBase {
      * changed.
      */
     private CableRenderMode prevCableRenderMode = CableRenderMode.STANDARD;
+
+    private static final KeyMapping PART_PLACEMENT_OPPOSITE = new KeyMapping(
+            "key.ae2.part_placement_opposite", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
+            InputConstants.KEY_LCONTROL, "key.ae2.category");
 
     private Guide guidePages;
 
@@ -203,6 +213,7 @@ public class AppEngClient extends AppEngBase {
     private void registerHotkeys(RegisterKeyMappingsEvent e) {
         HotkeyActions.init();
         Hotkeys.finalizeRegistration(e::register);
+        e.register(PART_PLACEMENT_OPPOSITE);
     }
 
     public static AppEngClient instance() {
@@ -242,6 +253,7 @@ public class AppEngClient extends AppEngBase {
         });
 
         MinecraftForge.EVENT_BUS.addListener(this::wheelEvent);
+        MinecraftForge.EVENT_BUS.addListener(this::partPlacementKeyEvent);
         MinecraftForge.EVENT_BUS.register(OverlayManager.getInstance());
     }
 
@@ -275,6 +287,19 @@ public class AppEngClient extends AppEngBase {
         InitBlockEntityRenderers.init();
         InitItemModelsProperties.init();
         InitBuiltInModels.init(event::register);
+    }
+
+    private void partPlacementKeyEvent(InputEvent.Key event) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || event.getKey() != PART_PLACEMENT_OPPOSITE.getKey().getValue()) {
+            return;
+        }
+
+        var isDown = event.getAction() == InputConstants.PRESS || event.getAction() == InputConstants.REPEAT;
+        if (PartPlacement.isPlacingOnOppositeSide(player) != isDown) {
+            PartPlacement.setPlacingOnOppositeSide(player, isDown);
+            NetworkHandler.instance().sendToServer(new PartPlacementOppositePacket(isDown));
+        }
     }
 
     private void wheelEvent(final InputEvent.MouseScrollingEvent me) {

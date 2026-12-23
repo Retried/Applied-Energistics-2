@@ -2,8 +2,11 @@ package appeng.parts;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import javax.annotation.Nullable;
+
+import com.google.common.collect.MapMaker;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -27,6 +30,24 @@ import appeng.util.Platform;
 import appeng.util.SettingsFrom;
 
 public class PartPlacement {
+    /**
+     * Players that are currently holding the key to place parts on the opposite side. The keys are weak and compared by
+     * identity, which means client- and server-side players are tracked separately, and that players are forgotten once
+     * they log out.
+     */
+    private static final Map<Player, Boolean> PLACING_ON_OPPOSITE_SIDE = new MapMaker().weakKeys().makeMap();
+
+    public static void setPlacingOnOppositeSide(Player player, boolean oppositeSide) {
+        if (oppositeSide) {
+            PLACING_ON_OPPOSITE_SIDE.put(player, true);
+        } else {
+            PLACING_ON_OPPOSITE_SIDE.remove(player);
+        }
+    }
+
+    public static boolean isPlacingOnOppositeSide(Player player) {
+        return PLACING_ON_OPPOSITE_SIDE.containsKey(player);
+    }
 
     public static InteractionResult place(UseOnContext context) {
 
@@ -133,7 +154,11 @@ public class PartPlacement {
         // If a cable segment was clicked, try replacing that cable segment by the part
         var replaceCablePlacement = tryReplaceCableSegment(level, partStack, pos, clickLocation);
         if (replaceCablePlacement != null) {
-            return replaceCablePlacement;
+            side = replaceCablePlacement;
+        }
+
+        if (player != null && isPlacingOnOppositeSide(player)) {
+            side = side.getOpposite();
         }
 
         if (canPlacePartOnBlock(player, level, partStack, pos, side)) {
@@ -153,7 +178,7 @@ public class PartPlacement {
     }
 
     @Nullable
-    private static Placement tryReplaceCableSegment(Level level, ItemStack partStack, BlockPos pos,
+    private static Direction tryReplaceCableSegment(Level level, ItemStack partStack, BlockPos pos,
             Vec3 clickLocation) {
         // Check if there exists a host with a cable in its center
         var host = PartHelper.getPartHost(level, pos);
@@ -182,8 +207,8 @@ public class PartPlacement {
             }
         }
 
-        if (host.canAddPart(partStack, hitSide)) {
-            return new Placement(pos, hitSide);
+        if (hitSide != null && host.canAddPart(partStack, hitSide)) {
+            return hitSide;
         } else {
             return null;
         }

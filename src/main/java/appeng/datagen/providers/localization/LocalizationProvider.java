@@ -133,6 +133,7 @@ public class LocalizationProvider implements IAE2DataProvider {
         add("gui.ae2.security.security.tip", "User can access and modify the security terminal of the network.");
         add("itemGroup.ae2.facades", "Applied Energistics 2 - Facades");
         add("itemGroup.ae2.main", "Applied Energistics 2");
+        add("key.ae2.part_placement_opposite", "Place Parts on Opposite Side");
         add("key.ae2.category", "Applied Energistics 2");
         add("key.ae2.portable_fluid_cell", "Open Portable Fluid Cell");
         add("key.ae2.portable_item_cell", "Open Portable Item Cell");
