@@ -356,10 +356,11 @@ minecraft {
             args '--mod', 'ae2', '--all', '--output', file('src/generated/resources/'), "--existing", file("src/main/resources")
         }
         // Use to run the tests
-        gametest {
-            parent server
+        gameTestServer {
             with commonRunProperties
             workingDirectory "build/gametest"
+            // Don't kill the Gradle daemon and report the test result through the exit code instead
+            forceExit false
         }
     }
 }
