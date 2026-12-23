@@ -13,6 +13,6 @@ jobs:
         branch: [ "master", "forge/master" ]
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
         with:
           ref: ${{ matrix.branch }}
