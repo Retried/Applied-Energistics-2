@@ -12,6 +12,7 @@ import appeng.api.networking.storage.IStorageService;
 import appeng.api.stacks.AEItemKey;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEParts;
+import appeng.me.helpers.BaseActionSource;
 import appeng.me.service.EnergyService;
 import appeng.server.testworld.PlotBuilder;
 
@@ -53,7 +54,7 @@ public final class SubnetPlots {
                                 STICK,
                                 1,
                                 Actionable.MODULATE,
-                                null);
+                                new BaseActionSource());
                         helper.check(inserted == 1, "inserted != 1: " + inserted, mainNetPos);
 
                         // Check if it's retrievable
@@ -69,7 +70,7 @@ public final class SubnetPlots {
                         helper.check(inventory.get(STICK) == 1, "stick not present in tick #10", mainNetPos);
 
                         // try to extract it
-                        var extracted = storageService.getInventory().extract(STICK, 1, Actionable.MODULATE, null);
+                        var extracted = storageService.getInventory().extract(STICK, 1, Actionable.MODULATE, new BaseActionSource());
                         helper.check(extracted == 1, "unable to extract", mainNetPos);
                     })
                     .thenSucceed();

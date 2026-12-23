@@ -156,6 +156,15 @@ public class InscriberBlockEntity extends AENetworkPowerBlockEntity
         this.upgrades.readFromNBT(data, "upgrades");
         this.configManager.readFromNBT(data);
 
+        // Inscribers that were saved before these settings existed always had separate sides and didn't buffer items.
+        // Keep it that way, so automation that was built around this behavior continues to work.
+        if (!data.contains(Settings.INSCRIBER_SEPARATE_SIDES.getName())) {
+            this.configManager.putSetting(Settings.INSCRIBER_SEPARATE_SIDES, YesNo.YES);
+        }
+        if (!data.contains(Settings.INSCRIBER_BUFFER_SIZE.getName())) {
+            this.configManager.putSetting(Settings.INSCRIBER_BUFFER_SIZE, YesNo.NO);
+        }
+
         // Update stack tracker
         lastStacks.put(topItemHandler, topItemHandler.getStackInSlot(0));
         lastStacks.put(bottomItemHandler, bottomItemHandler.getStackInSlot(0));

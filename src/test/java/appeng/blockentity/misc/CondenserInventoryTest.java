@@ -34,7 +34,7 @@ class CondenserInventoryTest {
         var inv = storageAccessor.getInventory(new BaseActionSource());
         assertThat(inv).isNotNull();
         assertThat(inv).isInstanceOf(CondenserInventory.class);
-        assertThat(inv.getAvailableStacks()).isEmpty();
+        assertThat(storageAccessor.getInventory(null).getAvailableStacks()).isEmpty();
 
         CondenserOutput.SINGULARITY.requiredPower = 256000;
 
@@ -43,10 +43,10 @@ class CondenserInventoryTest {
         be.addPower(99999999999.0);
 
         var singularity = AEItemKey.of(AEItems.SINGULARITY.asItem());
-        assertThat(inv.getAvailableStacks())
+        assertThat(storageAccessor.getInventory(null).getAvailableStacks())
                 .extracting(Map.Entry::getKey)
                 .containsOnly(singularity);
-        assertThat(inv.getAvailableStacks().get(singularity)).isEqualTo(2);
+        assertThat(storageAccessor.getInventory(null).getAvailableStacks().get(singularity)).isEqualTo(2);
         assertThat(inv.isPreferredStorageFor(singularity, new BaseActionSource())).isFalse();
     }
 
@@ -88,12 +88,12 @@ class CondenserInventoryTest {
         be.getInternalInventory().setItemDirect(2, AEItems.CELL_COMPONENT_1K.stack());
 
         for (var i = 0; i < 64; i++) {
-            inv.insert(matterBall, requiredPower, Actionable.MODULATE, new BaseActionSource());
+            storageAccessor.getInventory(null).insert(matterBall, requiredPower, Actionable.MODULATE, new BaseActionSource());
         }
 
-        assertThat(inv.getAvailableStacks().get(matterBall)).isEqualTo(64);
+        assertThat(storageAccessor.getInventory(null).getAvailableStacks().get(matterBall)).isEqualTo(64);
         assertThat(be.getStoredPower()).isZero();
 
-        assertThat(inv.insert(matterBall, 1, Actionable.MODULATE, new BaseActionSource())).isZero();
+        assertThat(storageAccessor.getInventory(null).insert(matterBall, 1, Actionable.MODULATE, new BaseActionSource())).isZero();
     }
 }
