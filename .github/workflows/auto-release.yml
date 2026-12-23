@@ -1,0 +1,67 @@
+name: 'Auto Release'
+
+# Every push to the release branch that changes the mod is built, tested and published as a GitHub release.
+# The version is version_major.version_minor from gradle.properties, with the patch number counted up automatically.
+on:
+  push:
+    branches:
+      - 'forge/1.19.2'
+
+# Never run two releases at once, since both would pick the same version
+concurrency:
+  group: auto-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The version is derived from the existing tags
+          fetch-depth: 0
+      - name: Determine version
+        id: version
+        run: ./.github/scripts/next-version.sh >> "$GITHUB_OUTPUT"
+      - name: Set up JDK 17
+        if: steps.version.outputs.release == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'microsoft'
+          java-version: '17'
+          cache: 'gradle'
+      - name: Generate assets
+        if: steps.version.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: ./gradlew runData --no-daemon --max-workers 1
+      - name: Validate assets
+        if: steps.version.outputs.release == 'true'
+        run: test -d ./src/generated/resources/.cache
+      - name: Build and test
+        if: steps.version.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        # Code formatting is checked by build.yml and should not hold back a release
+        run: ./gradlew build -x spotlessCheck --no-daemon --max-workers 1
+      - name: Publish release
+        if: steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PREVIOUS_TAG: ${{ steps.version.outputs.previous_tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          minecraft_version=$(sed -n 's/^minecraft_version=//p' gradle.properties)
+          forge_version=$(sed -n 's/^forge_version=//p' gradle.properties)
+          gh release create "$TAG" "build/libs/appliedenergistics2-forge-${VERSION}.jar" \
+            --target "$GITHUB_SHA" \
+            --title "AE2 ${VERSION} [FORGE ${minecraft_version}]" \
+            --notes "Minecraft ${minecraft_version}, Forge ${forge_version} or newer (43.x)." \
+            --generate-notes \
+            --notes-start-tag "$PREVIOUS_TAG"
