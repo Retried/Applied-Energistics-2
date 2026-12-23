@@ -14,6 +14,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.fluids.FluidType;
+import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.NewRegistryEvent;
 import net.minecraftforge.registries.RegistryBuilder;
@@ -37,7 +38,16 @@ public class BootstrapMinecraftExtension implements Extension, BeforeAllCallback
     @Override
     public void beforeAll(ExtensionContext context) throws Exception {
         SharedConstants.tryDetectVersion();
-        Bootstrap.bootStrap();
+        try {
+            Bootstrap.bootStrap();
+        } catch (ExceptionInInitializerError e) {
+            // Forge's network events can't be used without the class transformers applied by ModLauncher, which aren't
+            // available in unit tests. This only fails on the first call, and none of the unit tests need networking.
+            if (e.getStackTrace().length == 0
+                    || !NetworkHooks.class.getName().equals(e.getStackTrace()[0].getClassName())) {
+                throw e;
+            }
+        }
         AppEngBootstrap.runEarlyStartup();
         Reflection.initialize(AEItems.class);
         Reflection.initialize(AEBlocks.class);
