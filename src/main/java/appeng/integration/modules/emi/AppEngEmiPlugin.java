@@ -79,8 +79,8 @@ public class AppEngEmiPlugin implements EmiPlugin {
         registry.addRecipeHandler(WirelessCraftingTermMenu.TYPE,
                 new EmiUseCraftingRecipeHandler<>(WirelessCraftingTermMenu.class));
 
-        // AE2WTLib uses JEI to support recipe transfer, but EMI does not use JEI for the categories we register natively
-        registerAddonRecipeHandler(registry, "ae2wtlib:wireless_pattern_encoding_terminal",
+        // AE2WTLib (which registers its menus as ae2:*) uses JEI to support recipe transfer, but EMI does not use JEI for the categories we register natively
+        registerAddonRecipeHandler(registry, AppEng.makeId("wireless_pattern_encoding_terminal"),
                 new EmiEncodePatternHandler<>(PatternEncodingTermMenu.class));
 
         // Inscriber
@@ -133,9 +133,9 @@ public class AppEngEmiPlugin implements EmiPlugin {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends AEBaseMenu> void registerAddonRecipeHandler(EmiRegistry registry, String menuTypeId,
+    private static <T extends AEBaseMenu> void registerAddonRecipeHandler(EmiRegistry registry, ResourceLocation menuTypeId,
             EmiRecipeHandler<T> handler) {
-        Registry.MENU.getOptional(new ResourceLocation(menuTypeId))
+        Registry.MENU.getOptional(menuTypeId)
                 .ifPresent(type -> registry.addRecipeHandler((MenuType<T>) type, handler));
     }
 
