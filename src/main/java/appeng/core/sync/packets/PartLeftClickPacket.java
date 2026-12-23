@@ -28,6 +28,7 @@ import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 import appeng.api.parts.IPartHost;
 import appeng.core.sync.BasePacket;
+import appeng.hooks.HandledBlockAttackHook;
 
 /**
  * Packet sent when a player left-clicks on a part attached to a cable bus. This packet contains the hit position to
@@ -66,14 +67,18 @@ public class PartLeftClickPacket extends BasePacket {
 
         if (player.level.getBlockEntity(hitResult.getBlockPos()) instanceof IPartHost partHost) {
             var selectedPart = partHost.selectPartLocal(localPos);
+            var handled = false;
             if (selectedPart.part != null) {
                 if (!alternateUseMode) {
-                    selectedPart.part.onClicked(player, localPos);
+                    handled = selectedPart.part.onClicked(player, localPos);
                 } else {
-                    selectedPart.part.onShiftClicked(player, localPos);
+                    handled = selectedPart.part.onShiftClicked(player, localPos);
                 }
             } else if (selectedPart.facade != null) {
-                selectedPart.facade.onClicked(player, localPos);
+                handled = selectedPart.facade.onClicked(player, localPos);
+            }
+            if (handled) {
+                HandledBlockAttackHook.markHandled(player, hitResult.getBlockPos());
             }
         }
     }

@@ -56,6 +56,7 @@ import appeng.api.stacks.AEKeyTypesInternal;
 import appeng.core.definitions.AEItems;
 import appeng.core.sync.BasePacket;
 import appeng.core.sync.network.NetworkHandler;
+import appeng.hooks.HandledBlockAttackHook;
 import appeng.hooks.SkyStoneBreakSpeed;
 import appeng.hooks.WrenchHook;
 import appeng.hooks.ticking.TickHandler;
@@ -153,6 +154,7 @@ public abstract class AppEngBase implements AppEng {
         MinecraftForge.EVENT_BUS.addListener(this::registerCommands);
 
         MinecraftForge.EVENT_BUS.addListener(WrenchHook::onPlayerUseBlockEvent);
+        HandledBlockAttackHook.install();
         MinecraftForge.EVENT_BUS.addListener(SkyStoneBreakSpeed::handleBreakFaster);
         MinecraftForge.EVENT_BUS.addGenericListener(BlockEntity.class, InitCapabilities::registerGenericInvWrapper);
         // Workaround for https://github.com/MinecraftForge/MinecraftForge/issues/9158.
