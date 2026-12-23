@@ -37,7 +37,7 @@ holding, and their storage capacity.
 
 ## Fluid Storage Cells
 
-Fluid storage cells can hold up to 5 distinct types of fluids; the
+Fluid storage cells can hold up to 18 distinct types of fluids; the
 volume of fluid they can store depends in part on how many types they're
 holding, and their storage capacity.
 
@@ -56,6 +56,12 @@ holding, and their storage capacity.
   <ItemIcon id="portable_fluid_cell_16k" />
   <ItemIcon id="portable_fluid_cell_64k" />
 </ItemGrid>
+
+## Upgrading Storage Cells
+
+Storage cells and portable cells can be upgraded to a larger size without emptying them first. Put the cell and a
+larger storage component into a crafting grid. The cell keeps its contents, and the old storage component is
+returned.
 
 ## Capacity Limits
 
