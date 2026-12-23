@@ -92,8 +92,9 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
             final long elapsedTime = status.getElapsedTime();
             final double remainingItems = status.getRemainingItemCount();
             final double startItems = status.getStartItemCount();
-            final long eta = (long) (elapsedTime / Math.max(1d, startItems - remainingItems)
-                    * remainingItems);
+            final double completedItems = startItems - remainingItems;
+            // No estimate is possible until some progress has been made
+            final long eta = completedItems > 0 ? (long) (elapsedTime / completedItems * remainingItems) : 0;
 
             if (eta > 0 && !getVisualEntries().isEmpty()) {
                 final long etaInMilliseconds = TimeUnit.MILLISECONDS.convert(eta, TimeUnit.NANOSECONDS);
