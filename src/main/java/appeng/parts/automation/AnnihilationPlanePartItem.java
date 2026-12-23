@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.jetbrains.annotations.Nullable;
 
+import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item.Properties;
@@ -74,11 +75,13 @@ public class AnnihilationPlanePartItem extends PartItem<AnnihilationPlanePart> {
     }
 
     @Override
-    public void addToMainCreativeTab(CreativeModeTab.Output output) {
-        super.addToMainCreativeTab(output);
+    public void fillItemCategory(CreativeModeTab category, NonNullList<ItemStack> items) {
+        super.fillItemCategory(category, items);
 
-        var silkTouch = new ItemStack(this);
-        EnchantmentUtil.setEnchantments(silkTouch.getOrCreateTag(), Map.of(Enchantments.SILK_TOUCH, 1));
-        output.accept(silkTouch);
+        if (allowedIn(category)) {
+            var silkTouch = new ItemStack(this);
+            EnchantmentHelper.setEnchantments(Map.of(Enchantments.SILK_TOUCH, 1), silkTouch);
+            items.add(silkTouch);
+        }
     }
 }
