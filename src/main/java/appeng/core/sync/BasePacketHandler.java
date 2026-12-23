@@ -18,7 +18,6 @@
 
 package appeng.core.sync;
 
-import appeng.core.sync.packets.QuickMovePatternPacket;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
@@ -52,6 +51,7 @@ import appeng.core.sync.packets.NetworkStatusPacket;
 import appeng.core.sync.packets.PartLeftClickPacket;
 import appeng.core.sync.packets.PartPlacementOppositePacket;
 import appeng.core.sync.packets.PatternAccessTerminalPacket;
+import appeng.core.sync.packets.QuickMovePatternPacket;
 import appeng.core.sync.packets.SwapSlotsPacket;
 import appeng.core.sync.packets.SwitchGuisPacket;
 

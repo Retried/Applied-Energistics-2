@@ -70,7 +70,8 @@ public class AnnihilationPlaneTests {
 
         plot.block(origin, AEBlocks.ENERGY_CELL);
         plot.cable(planePos)
-                .partItem(Direction.EAST, AEParts.ANNIHILATION_PLANE, stack -> stack.enchant(Enchantments.BLOCK_EFFICIENCY, 95));
+                .partItem(Direction.EAST, AEParts.ANNIHILATION_PLANE,
+                        stack -> stack.enchant(Enchantments.BLOCK_EFFICIENCY, 95));
         plot.storageDrive(planePos.west());
 
         plot.test(helper -> {

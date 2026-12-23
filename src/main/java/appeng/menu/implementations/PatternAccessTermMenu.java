@@ -18,8 +18,6 @@
 
 package appeng.menu.implementations;
 
-import appeng.core.definitions.AEBlocks;
-import appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -50,8 +48,10 @@ import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridNode;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.util.IConfigurableObject;
+import appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern;
 import appeng.client.gui.me.patternaccess.PatternAccessTermScreen;
 import appeng.core.AELog;
+import appeng.core.definitions.AEBlocks;
 import appeng.core.sync.packets.ClearPatternAccessTerminalPacket;
 import appeng.core.sync.packets.PatternAccessTerminalPacket;
 import appeng.helpers.InventoryAction;

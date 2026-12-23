@@ -206,8 +206,8 @@ class VariantCounter implements Iterable<Object2LongMap.Entry<AEKey>> {
             // None of the keys have durability
             case GENERIC -> FuzzySearch.matchesUndamaged(filter, fuzzy) ? genericRecords.object2LongEntrySet()
                     : Collections.emptyList();
-            case FUZZY ->
-                FuzzySearch.findFuzzy((Object2LongSortedMap<AEKey>) fuzzyRecords, filter, fuzzy).object2LongEntrySet();
+            case FUZZY -> FuzzySearch.findFuzzy((Object2LongSortedMap<AEKey>) fuzzyRecords, filter, fuzzy)
+                    .object2LongEntrySet();
         };
     }
 

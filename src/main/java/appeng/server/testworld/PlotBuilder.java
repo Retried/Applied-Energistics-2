@@ -102,8 +102,8 @@ public interface PlotBuilder {
     }
 
     /**
-     * Places a part using an item stack that can be customized, i.e. to add enchantments. The stack's tag is
-     * imported into the part like when placing the item in the world.
+     * Places a part using an item stack that can be customized, i.e. to add enchantments. The stack's tag is imported
+     * into the part like when placing the item in the world.
      */
     default void partItem(String bb,
             Direction side,
