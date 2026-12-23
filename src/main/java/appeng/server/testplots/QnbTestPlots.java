@@ -72,7 +72,7 @@ public final class QnbTestPlots {
                         }
                     })
                     // Remove singularity on one end
-                    .thenExecute(() -> getCore(helper, qnbA).clearContent())
+                    .thenExecute(() -> getCore(helper, qnbA).getInternalInventory().clear())
                     // Wait until unlinked
                     .thenWaitUntil(() -> {
                         var coreA = getCore(helper, qnbA);

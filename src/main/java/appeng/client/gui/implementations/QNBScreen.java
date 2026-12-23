@@ -40,8 +40,8 @@ public class QNBScreen extends AEBaseScreen<QNBMenu> {
     }
 
     @Override
-    protected List<Component> getTooltipFromContainerItem(ItemStack stack) {
-        var tooltip = super.getTooltipFromContainerItem(stack);
+    public List<Component> getTooltipFromItem(ItemStack stack) {
+        var tooltip = super.getTooltipFromItem(stack);
 
         if (AEItems.QUANTUM_ENTANGLED_SINGULARITY.isSameAs(stack)
                 && !QuantumBridgeBlockEntity.isValidEntangledSingularity(stack)) {
