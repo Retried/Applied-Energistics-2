@@ -49,7 +49,7 @@ public class AnnihilationPlanePartItem extends PartItem<AnnihilationPlanePart> {
 
     @Override
     public boolean canApplyAtEnchantingTable(ItemStack stack, Enchantment enchantment) {
-        return enchantment.category == EnchantmentCategory.DIGGER;
+        return enchantment.category == EnchantmentCategory.DIGGER || enchantment == Enchantments.UNBREAKING;
     }
 
     @Override
