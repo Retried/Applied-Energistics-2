@@ -23,8 +23,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.Registry;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
@@ -37,6 +39,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 
 import appeng.api.ids.AETags;
@@ -44,7 +47,6 @@ import appeng.api.implementations.items.IFacadeItem;
 import appeng.api.parts.IFacadePart;
 import appeng.api.parts.IPartHost;
 import appeng.api.parts.PartHelper;
-import appeng.core.AEConfig;
 import appeng.core.definitions.AEItems;
 import appeng.facade.FacadePart;
 import appeng.items.AEBaseItem;
@@ -105,6 +107,13 @@ public class FacadeItem extends AEBaseItem implements IFacadeItem {
             return false;
         }
 
+        // Play a placement sound of the underlying block
+        BlockState blockState = facade.getBlockState();
+        SoundType soundType = blockState.getSoundType();
+        level.playSound(null, blockPos, soundType.getPlaceSound(), SoundSource.BLOCKS,
+                (soundType.getVolume() + 1.0F) / 2.0F,
+                soundType.getPitch() * 0.8F);
+
         host.markForSave();
         host.markForUpdate();
         return true;
@@ -146,18 +155,16 @@ public class FacadeItem extends AEBaseItem implements IFacadeItem {
             return ItemStack.EMPTY;
         }
 
-        // We only support the default state for facades. Sorry.
         BlockState blockState = block.defaultBlockState();
 
-        final boolean areBlockEntitiesEnabled = AEConfig.instance().isBlockEntityFacadesEnabled();
         final boolean isWhiteListed = block.builtInRegistryHolder().is(AETags.FACADE_BLOCK_WHITELIST);
         final boolean isModel = blockState.getRenderShape() == RenderShape.MODEL;
 
         final BlockState defaultState = block.defaultBlockState();
         final boolean isBlockEntity = defaultState.hasBlockEntity();
-        final boolean isFullCube = defaultState.isRedstoneConductor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+        final boolean isFullCube = defaultState.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
 
-        final boolean isBlockEntityAllowed = !isBlockEntity || areBlockEntitiesEnabled && isWhiteListed;
+        final boolean isBlockEntityAllowed = !isBlockEntity || isWhiteListed;
         final boolean isBlockAllowed = isFullCube || isWhiteListed;
 
         if (isModel && isBlockEntityAllowed && isBlockAllowed) {
@@ -191,13 +198,16 @@ public class FacadeItem extends AEBaseItem implements IFacadeItem {
     public ItemStack getTextureItem(ItemStack is) {
         CompoundTag nbt = is.getTag();
 
-        if (nbt == null) {
+        if (nbt == null || !nbt.contains(NBT_ITEM_ID, Tag.TAG_STRING)) {
             return ItemStack.EMPTY;
         }
 
-        ResourceLocation itemId = new ResourceLocation(nbt.getString(NBT_ITEM_ID));
-        Item baseItem = Registry.ITEM.get(itemId);
+        var itemId = ResourceLocation.tryParse(nbt.getString(NBT_ITEM_ID));
+        if (itemId == null) {
+            return ItemStack.EMPTY;
+        }
 
+        Item baseItem = Registry.ITEM.get(itemId);
         return new ItemStack(baseItem, 1);
     }
 

@@ -20,7 +20,6 @@ package appeng.parts.p2p;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.util.LazyOptional;
 
@@ -148,8 +147,7 @@ public abstract class CapabilityP2PTunnelPart<P extends CapabilityP2PTunnelPart<
             try {
                 // getHost().notifyNeighbors() would queue a callback, but we want to do an update synchronously!
                 // (otherwise we can't detect infinite recursion, it would just queue updates endlessly)
-                var self = getBlockEntity();
-                self.getLevel().updateNeighborsAt(self.getBlockPos(), Blocks.AIR);
+                getHost().notifyNeighborNow(getSide());
             } finally {
                 inBlockUpdate = false;
             }

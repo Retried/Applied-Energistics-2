@@ -4,9 +4,12 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+import org.jetbrains.annotations.Nullable;
+
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 
+import appeng.api.networking.energy.IPassiveEnergyGenerator;
 import appeng.core.AELog;
 
 /**
@@ -24,14 +27,30 @@ class EnergyOverlayGrid {
 
     final List<EnergyService> energyServices;
 
+    /**
+     * Which passive energy generator is currently active.
+     */
+    @Nullable
+    private IPassiveEnergyGenerator currentPassiveGenerator;
+
     private EnergyOverlayGrid(List<EnergyService> energyServices) {
         this.energyServices = energyServices;
     }
 
     void invalidate() {
+        currentPassiveGenerator = null;
         for (var service : energyServices) {
             service.overlayGrid = null;
         }
+    }
+
+    @Nullable
+    public IPassiveEnergyGenerator getCurrentPassiveGenerator() {
+        return currentPassiveGenerator;
+    }
+
+    public void setCurrentPassiveGenerator(@Nullable IPassiveEnergyGenerator currentPassiveGenerator) {
+        this.currentPassiveGenerator = currentPassiveGenerator;
     }
 
     /**
@@ -51,14 +70,8 @@ class EnergyOverlayGrid {
             // If the service was not already processed, add it and also discover other services
             // reachable via its grid.
             if (connectedServices.add(service)) {
-                for (var provider : service.providers()) {
-                    for (var connectedService : provider.providers()) {
-                        // Usually the provider will also provide the service we're just now visiting.
-                        // Don't add it again to the open set.
-                        if (connectedService != service) {
-                            services.add(connectedService);
-                        }
-                    }
+                for (var provider : service.getOverlayGridConnections()) {
+                    services.addAll(provider.connectedEnergyServices());
                 }
             }
         }

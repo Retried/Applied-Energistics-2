@@ -145,6 +145,11 @@ public class CraftingCpuLogic {
             return;
         }
 
+        // Don't schedule more work while suspended
+        if (job.suspended) {
+            return;
+        }
+
         var remainingOperations = cluster.getCoProcessors() + 1 - (this.usedOps[0] + this.usedOps[1] + this.usedOps[2]);
         final var started = remainingOperations;
 
@@ -187,10 +192,11 @@ public class CraftingCpuLogic {
 
             var details = task.getKey();
             var expectedOutputs = new KeyCounter();
+            var expectedContainerItems = new KeyCounter();
             // Contains the inputs for the pattern.
             @Nullable
             var craftingContainer = CraftingCpuHelper.extractPatternInputs(
-                    details, inventory, level, expectedOutputs);
+                    details, inventory, level, expectedOutputs, expectedContainerItems);
 
             // Try to push to each provider.
             for (var provider : craftingService.getProviders(details)) {
@@ -213,12 +219,23 @@ public class CraftingCpuLogic {
                         job.waitingFor.insert(expectedOutput.getKey(), expectedOutput.getLongValue(),
                                 Actionable.MODULATE);
                     }
+                    for (var expectedContainerItem : expectedContainerItems) {
+                        job.waitingFor.insert(expectedContainerItem.getKey(), expectedContainerItem.getLongValue(),
+                                Actionable.MODULATE);
+                        job.timeTracker.addMaxItems(expectedContainerItem.getLongValue(),
+                                expectedContainerItem.getKey().getType());
+                    }
 
                     cluster.markDirty();
 
                     task.getValue().value--;
                     if (task.getValue().value <= 0) {
                         it.remove();
+
+                        if (pushedPatterns == maxPatterns) {
+                            break taskLoop;
+                        }
+
                         continue taskLoop;
                     }
 
@@ -228,8 +245,9 @@ public class CraftingCpuLogic {
 
                     // Prepare next inputs.
                     expectedOutputs.reset();
+                    expectedContainerItems.reset();
                     craftingContainer = CraftingCpuHelper.extractPatternInputs(details, inventory,
-                            level, expectedOutputs);
+                            level, expectedOutputs, expectedContainerItems);
                 }
             }
 
@@ -265,7 +283,7 @@ public class CraftingCpuLogic {
         }
 
         if (type == Actionable.MODULATE) {
-            job.timeTracker.decrementItems(amount);
+            job.timeTracker.decrementItems(amount, what.getType()); // Process Fluid and Items
             job.waitingFor.extract(what, amount, Actionable.MODULATE);
             cluster.markDirty();
         }
@@ -409,7 +427,7 @@ public class CraftingCpuLogic {
         if (this.job != null) {
             return this.job.timeTracker;
         } else {
-            return new ElapsedTimeTracker(0);
+            return new ElapsedTimeTracker();
         }
     }
 
@@ -503,6 +521,16 @@ public class CraftingCpuLogic {
 
     public boolean isCantStoreItems() {
         return cantStoreItems;
+    }
+
+    public boolean isJobSuspended() {
+        return job != null && job.suspended;
+    }
+
+    public void setJobSuspended(boolean suspended) {
+        if (job != null && job.suspended != suspended) {
+            job.suspended = suspended;
+        }
     }
 
     private void notifyJobOwner(ExecutingCraftingJob job, CraftingJobStatusPacket.Status status) {

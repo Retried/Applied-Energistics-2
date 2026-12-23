@@ -23,6 +23,9 @@ import java.util.Optional;
 
 import javax.annotation.Nullable;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -54,6 +57,10 @@ import net.minecraft.world.phys.HitResult.Type;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.BlockSnapshot;
+import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraftforge.event.level.BlockEvent;
 
 import appeng.api.config.Actionable;
 import appeng.api.config.FuzzyMode;
@@ -69,7 +76,6 @@ import appeng.api.util.AEColor;
 import appeng.api.util.DimensionalBlockPos;
 import appeng.blockentity.misc.PaintSplotchesBlockEntity;
 import appeng.core.AEConfig;
-import appeng.core.AELog;
 import appeng.core.AppEng;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
@@ -86,6 +92,8 @@ import appeng.util.LookDirection;
 import appeng.util.Platform;
 
 public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellItem {
+
+    private static final Logger LOG = LoggerFactory.getLogger(MatterCannonItem.class);
 
     /**
      * AE energy units consumer per shot fired.
@@ -118,7 +126,7 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
     public InteractionResultHolder<ItemStack> use(Level level, Player p, InteractionHand hand) {
         var stack = p.getItemInHand(hand);
 
-        var direction = InteractionUtil.getPlayerRay(p, 32);
+        var direction = InteractionUtil.getPlayerRay(p, 255);
 
         if (fireCannon(level, stack, p, direction)) {
             return new InteractionResultHolder<>(InteractionResult.sidedSuccess(level.isClientSide()),
@@ -129,9 +137,6 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
     }
 
     public boolean fireCannon(Level level, ItemStack stack, Player player, LookDirection dir) {
-        if (getAECurrentPower(stack) < ENERGY_PER_SHOT) {
-            return false;
-        }
 
         var inv = StorageCells.getCellInventory(stack, null);
         if (inv == null) {
@@ -142,57 +147,61 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
         var req = itemList.getFirstEntry(AEItemKey.class);
         if (req == null || !(req.getKey() instanceof AEItemKey itemKey)) {
             if (!level.isClientSide()) {
-                player.sendSystemMessage(PlayerMessages.AmmoDepleted.text());
+                player.displayClientMessage(PlayerMessages.AmmoDepleted.text(), true);
             }
             return true;
         }
 
-        int shots = 1;
+        int shotPower = 1;
         var cu = getUpgrades(stack);
         if (cu != null) {
-            shots += cu.getInstalledUpgrades(AEItems.SPEED_CARD);
+            shotPower += cu.getInstalledUpgrades(AEItems.SPEED_CARD);
         }
-        shots = Math.min(shots, (int) req.getLongValue());
+        shotPower = Math.min(shotPower, (int) req.getLongValue());
 
-        for (int sh = 0; sh < shots; sh++) {
-            extractAEPower(stack, ENERGY_PER_SHOT, Actionable.MODULATE);
+        if (getAECurrentPower(stack) < ENERGY_PER_SHOT) {
+            return false;
+        }
 
-            if (level.isClientSide()) {
-                // Up until this point, we can simulate on the client, after this,
-                // we need to run the server-side version
+        shotPower = Math.min(shotPower, (int) getAECurrentPower(stack) / ENERGY_PER_SHOT);
+
+        extractAEPower(stack, ENERGY_PER_SHOT * shotPower, Actionable.MODULATE);
+
+        if (level.isClientSide()) {
+            // Up until this point, we can simulate on the client, after this,
+            // we need to run the server-side version
+            return true;
+        }
+
+        var aeAmmo = inv.extract(req.getKey(), 1, Actionable.MODULATE, new PlayerSource(player));
+        if (aeAmmo == 0) {
+            return true;
+        }
+
+        var rayFrom = dir.getA();
+        var rayTo = dir.getB();
+        var direction = rayTo.subtract(rayFrom);
+        direction = direction.normalize();
+
+        var x = rayFrom.x;
+        var y = rayFrom.y;
+        var z = rayFrom.z;
+
+        var penetration = getPenetration(itemKey) * shotPower; // 196.96655f;
+        if (penetration <= 0) {
+            if (itemKey.getItem() instanceof PaintBallItem paintBallItem) {
+                shootPaintBalls(paintBallItem.getColor(), paintBallItem.isLumen(), level, player, rayFrom, rayTo,
+                        direction, x, y, z);
                 return true;
             }
-
-            var aeAmmo = inv.extract(req.getKey(), 1, Actionable.MODULATE, new PlayerSource(player));
-            if (aeAmmo == 0) {
-                return true;
-            }
-
-            var rayFrom = dir.getA();
-            var rayTo = dir.getB();
-            var direction = rayTo.subtract(rayFrom);
-            direction.normalize();
-
-            var x = rayFrom.x;
-            var y = rayFrom.y;
-            var z = rayFrom.z;
-
-            var ammoStack = itemKey.toStack();
-            var penetration = getPenetration(ammoStack); // 196.96655f;
-            if (penetration <= 0) {
-                if (ammoStack.getItem() instanceof PaintBallItem) {
-                    shootPaintBalls(ammoStack, level, player, rayFrom, rayTo, direction, x, y, z);
-                    return true;
-                }
-            } else {
-                standardAmmo(penetration, level, player, rayFrom, rayTo, direction, x, y, z);
-            }
+        } else {
+            standardAmmo(penetration, level, player, rayFrom, rayTo, direction, x, y, z);
         }
 
         return true;
     }
 
-    private void shootPaintBalls(ItemStack type, Level level, @Nullable Player p, Vec3 Vector3d,
+    private void shootPaintBalls(AEColor color, boolean lit, Level level, @Nullable Player p, Vec3 Vector3d,
             Vec3 Vector3d1, Vec3 direction, double d0, double d1, double d2) {
         final AABB bb = new AABB(Math.min(Vector3d.x, Vector3d1.x), Math.min(Vector3d.y, Vector3d1.y),
                 Math.min(Vector3d.z, Vector3d1.z), Math.max(Vector3d.x, Vector3d1.x), Math.max(Vector3d.y, Vector3d1.y),
@@ -238,24 +247,20 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
         }
 
         try {
-            AppEng.instance().sendToAllNearExcept(null, d0, d1, d2, 128, level,
+            AppEng.instance().sendToAllNearExcept(null, d0, d1, d2, 256, level,
                     new MatterCannonPacket(d0, d1, d2, (float) direction.x, (float) direction.y, (float) direction.z,
                             (byte) (pos.getType() == Type.MISS ? 32
-                                    : pos.getLocation().distanceToSqr(vec) + 1)));
+                                    : Math.min(127, pos.getLocation().distanceTo(vec) + 1))));
         } catch (Exception err) {
-            AELog.debug(err);
+            LOG.error("Failed to send matter cannon packet", err);
         }
 
-        if (pos.getType() != Type.MISS && type != null && type.getItem() instanceof PaintBallItem ipb) {
-
-            final AEColor col = ipb.getColor();
-            // boolean lit = ipb.isLumen( type );
-
+        if (pos.getType() != Type.MISS) {
             if (pos instanceof EntityHitResult entityResult) {
                 var entityHit = entityResult.getEntity();
 
                 if (entityHit instanceof Sheep sh) {
-                    sh.setColor(col.dye);
+                    sh.setColor(color.dye);
                 }
 
                 entityHit.hurt(DamageSource.playerAttack(p), 0);
@@ -267,6 +272,11 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
                     return;
                 }
 
+                if (ForgeEventFactory.onBlockPlace(p, BlockSnapshot.create(p.level.dimension(), level, hitPos),
+                        blockResult.getDirection())) {
+                    return;
+                }
+
                 final BlockState whatsThere = level.getBlockState(hitPos);
                 if (whatsThere.getMaterial().isReplaceable() && level.isEmptyBlock(hitPos)) {
                     level.setBlock(hitPos, AEBlocks.PAINT.block().defaultBlockState(), 3);
@@ -275,7 +285,7 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
                 final BlockEntity te = level.getBlockEntity(hitPos);
                 if (te instanceof PaintSplotchesBlockEntity) {
                     final Vec3 hp = pos.getLocation().subtract(hitPos.getX(), hitPos.getY(), hitPos.getZ());
-                    ((PaintSplotchesBlockEntity) te).addBlot(type, side.getOpposite(), hp);
+                    ((PaintSplotchesBlockEntity) te).addBlot(color, lit, side.getOpposite(), hp);
                 }
             }
         }
@@ -330,12 +340,12 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
             }
 
             try {
-                AppEng.instance().sendToAllNearExcept(null, d0, d1, d2, 128, level,
+                AppEng.instance().sendToAllNearExcept(null, d0, d1, d2, 256, level,
                         new MatterCannonPacket(d0, d1, d2, (float) direction.x, (float) direction.y,
                                 (float) direction.z, (byte) (pos.getType() == Type.MISS ? 32
-                                        : pos.getLocation().distanceToSqr(vec) + 1)));
+                                        : Math.min(127, pos.getLocation().distanceTo(vec) + 1))));
             } catch (Exception err) {
-                AELog.debug(err);
+                LOG.error("Failed to send matter cannon packet", err);
             }
 
             if (pos.getType() != Type.MISS) {
@@ -344,15 +354,14 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
                 if (pos instanceof EntityHitResult entityResult) {
                     Entity entityHit = entityResult.getEntity();
 
-                    final int dmg = (int) Math.ceil(penetration / 20.0f);
+                    final int dmg = getDamageFromPenetration(penetration);
                     if (entityHit instanceof LivingEntity el) {
                         penetration -= dmg;
-                        el.knockback(0, -direction.x, -direction.z);
-                        // el.knockBack( p, 0, Vector3d.x,
-                        // Vector3d.z );
-                        el.hurt(dmgSrc, dmg);
-                        if (!el.isAlive()) {
-                            hasDestroyed = true;
+                        if (el.hurt(dmgSrc, dmg)) {
+                            el.knockback(0, -direction.x, -direction.z);
+                            if (!el.isAlive()) {
+                                hasDestroyed = true;
+                            }
                         }
                     } else if (entityHit instanceof ItemEntity) {
                         hasDestroyed = true;
@@ -369,8 +378,7 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
                         final BlockState bs = level.getBlockState(blockPos);
 
                         final float hardness = bs.getDestroySpeed(level, blockPos) * 9.0f;
-                        if (hardness >= 0.0 && penetration > hardness
-                                && Platform.hasPermissions(new DimensionalBlockPos(level, blockPos), p)) {
+                        if (hardness >= 0.0 && penetration > hardness && canDestroyBlock(level, blockPos, p)) {
                             hasDestroyed = true;
                             penetration -= hardness;
                             penetration *= 0.60;
@@ -380,6 +388,20 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
                 }
             }
         }
+    }
+
+    private boolean canDestroyBlock(Level level, BlockPos pos, Player player) {
+        if (!Platform.hasPermissions(new DimensionalBlockPos(level, pos), player)) {
+            return false;
+        }
+
+        var state = level.getBlockState(pos);
+        var event = new BlockEvent.BreakEvent(level, pos, state, player);
+        return !MinecraftForge.EVENT_BUS.post(event);
+    }
+
+    public static int getDamageFromPenetration(float penetration) {
+        return (int) Math.ceil(penetration / 20.0f);
     }
 
     @Override
@@ -431,7 +453,7 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
     public boolean isBlackListed(ItemStack cellItem, AEKey requestedAddition) {
 
         if (requestedAddition instanceof AEItemKey itemKey) {
-            var pen = getPenetration(itemKey.toStack());
+            var pen = getPenetration(itemKey);
             if (pen > 0) {
                 return false;
             }
@@ -442,17 +464,17 @@ public class MatterCannonItem extends AEBasePoweredItem implements IBasicCellIte
         return true;
     }
 
-    private float getPenetration(ItemStack itemStack) {
+    private float getPenetration(AEItemKey what) {
         // We need a server to query the recipes if the cache is empty
         var server = AppEng.instance().getCurrentServer();
         if (server == null) {
-            AELog.warn("Tried to get penetration of matter cannon ammo for %s while no server was running", itemStack);
+            LOG.warn("Tried to get penetration of matter cannon ammo for {} while no server was running", what);
             return 0;
         }
 
         var recipes = server.getRecipeManager().byType(MatterCannonAmmo.TYPE);
         for (var ammoRecipe : recipes.values()) {
-            if (ammoRecipe.getAmmo().test(itemStack)) {
+            if (what.matches(ammoRecipe.getAmmo())) {
                 return ammoRecipe.getWeight();
             }
         }

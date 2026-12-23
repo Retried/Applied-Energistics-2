@@ -15,12 +15,15 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
 
 import appeng.api.config.Actionable;
+import appeng.api.config.Settings;
+import appeng.api.config.YesNo;
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.stacks.AEFluidKey;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.GenericStack;
 import appeng.blockentity.crafting.PatternProviderBlockEntity;
 import appeng.blockentity.misc.InscriberBlockEntity;
+import appeng.blockentity.storage.SkyChestBlockEntity;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
 import appeng.core.definitions.AEParts;
@@ -29,6 +32,7 @@ import appeng.me.helpers.BaseActionSource;
 import appeng.menu.AutoCraftingMenu;
 import appeng.server.testworld.PlotBuilder;
 import appeng.server.testworld.TestCraftingJob;
+import appeng.util.inv.AppEngInternalInventory;
 
 public final class AutoCraftingTestPlots {
     private AutoCraftingTestPlots() {
@@ -285,7 +289,9 @@ public final class AutoCraftingTestPlots {
             provider.getLogic().getPatternInv().addItems(pattern);
         });
         for (var pos : inscriberPos) {
-            plot.block(pos, AEBlocks.INSCRIBER);
+            plot.blockEntity(pos, AEBlocks.INSCRIBER, inscriber -> {
+                inscriber.getConfigManager().putSetting(Settings.AUTO_EXPORT, YesNo.YES);
+            });
         }
         plot.cable("0 0 -4");
         {
@@ -306,8 +312,118 @@ public final class AutoCraftingTestPlots {
                         for (var pos : inscriberPos) {
                             var inscriber = (InscriberBlockEntity) helper.getBlockEntity(pos);
                             helper.check(inscriber.getInternalInventory().getStackInSlot(2).getCount() == 5,
-                                    "Furnace should have 5 = 10/2 items");
+                                    "Furnace should have 5 = 10/2 items", pos);
                         }
+                    })
+                    .thenSucceed();
+        });
+    }
+
+    /**
+     * Tests that identical processing pattern inputs get "unstacked" when they are pushed. This is validated using a
+     * sky stone chest with a changed slot limit of 1.
+     */
+    @TestPlot("processing_pattern_inputs_unstacking")
+    public static void processingPatternInputsUnstacking(PlotBuilder plot) {
+        var chestPos = new BlockPos(1, 0, -3);
+
+        craftingCube(plot);
+
+        plot.cable("0 0 -2");
+        plot.blockEntity("0 0 -3", AEBlocks.PATTERN_PROVIDER, provider -> {
+            var pattern = PatternDetailsHelper.encodeProcessingPattern(
+                    new GenericStack[] {
+                            GenericStack.fromItemStack(new ItemStack(Items.STONE)),
+                            GenericStack.fromItemStack(new ItemStack(Items.STONE)),
+                            GenericStack.fromItemStack(new ItemStack(Items.DIAMOND)),
+                            GenericStack.fromItemStack(new ItemStack(Items.STONE)),
+                    },
+                    new GenericStack[] {
+                            GenericStack.fromItemStack(AEItems.CERTUS_QUARTZ_DUST.stack())
+                    });
+            provider.getLogic().getPatternInv().addItems(pattern);
+        });
+        plot.blockEntity(chestPos, AEBlocks.SKY_STONE_CHEST, skyChest -> {
+            var inv = (AppEngInternalInventory) skyChest.getInternalInventory();
+            for (int i = 0; i < inv.size(); i++) {
+                inv.setMaxStackSize(i, 1);
+            }
+        });
+        plot.cable("0 0 -4");
+        {
+            var db = plot.drive(new BlockPos(0, 0, -5));
+            db.addCreativeCell().add(Items.STONE).add(Items.DIAMOND);
+            db.addItemCell64k();
+        }
+        plot.cable("0 1 -5").part(Direction.NORTH, AEParts.CRAFTING_TERMINAL);
+        plot.creativeEnergyCell("0 -1 -5");
+
+        // Check item distribution in chest
+        plot.test(helper -> {
+            var craftingJob = new TestCraftingJob(helper, BlockPos.ZERO, AEItemKey.of(AEItems.CERTUS_QUARTZ_DUST), 1);
+            helper.startSequence()
+                    .thenWaitUntil(craftingJob::tickUntilStarted)
+                    .thenIdle(1) // give time to push out job
+                    .thenExecute(() -> {
+                        var chest = (SkyChestBlockEntity) helper.getBlockEntity(chestPos);
+                        var inv = chest.getInternalInventory();
+                        for (int i = 0; i < 4; ++i) {
+                            helper.check(inv.getStackInSlot(i).getCount() == 1,
+                                    "Chest should have 1 item in slot " + i, chestPos);
+                        }
+
+                        helper.check(inv.getStackInSlot(0).is(Items.STONE), "Chest should have stone in slot 0",
+                                chestPos);
+                        helper.check(inv.getStackInSlot(1).is(Items.STONE), "Chest should have stone in slot 1",
+                                chestPos);
+                        helper.check(inv.getStackInSlot(2).is(Items.DIAMOND), "Chest should have diamond in slot 2",
+                                chestPos);
+                        helper.check(inv.getStackInSlot(3).is(Items.STONE), "Chest should have stone in slot 3",
+                                chestPos);
+                    })
+                    .thenSucceed();
+        });
+    }
+
+    /**
+     * The crafting CPU inventory drops from every block of the multiblock when the multiblock is broken, as long as the
+     * multiblock is currently offline. https://github.com/AppliedEnergistics/Applied-Energistics-2/issues/7288
+     */
+    @TestPlot("regression_7288")
+    public static void testCraftingCpuDupe(PlotBuilder plot) {
+        craftingCube(plot);
+
+        plot.cable("0 0 -2");
+        plot.blockEntity("0 0 -3", AEBlocks.PATTERN_PROVIDER, provider -> {
+            var pattern = PatternDetailsHelper.encodeProcessingPattern(
+                    new GenericStack[] {
+                            GenericStack.fromItemStack(new ItemStack(Items.DIAMOND))
+                    },
+                    new GenericStack[] {
+                            GenericStack.fromItemStack(new ItemStack(Items.STICK))
+                    });
+            provider.getLogic().getPatternInv().addItems(pattern);
+        });
+        plot.cable("0 0 -4");
+        {
+            var db = plot.drive(new BlockPos(0, 0, -5));
+            db.addItemCell64k().add(Items.DIAMOND, 1);
+        }
+        plot.cable("0 1 -5").part(Direction.NORTH, AEParts.CRAFTING_TERMINAL);
+        plot.creativeEnergyCell("0 -1 -5");
+
+        plot.test(helper -> {
+            var craftingJob = new TestCraftingJob(helper, BlockPos.ZERO, AEItemKey.of(Items.STICK), 1);
+            helper.startSequence()
+                    .thenWaitUntil(craftingJob::tickUntilStarted)
+                    .thenIdle(1) // give time to push out job
+                    .thenExecute(() -> {
+                        // break cable
+                        helper.destroyBlock(new BlockPos(0, 0, -2));
+                        // break part of the crafting CPU
+                        helper.destroyBlock(new BlockPos(0, 0, -1));
+                        // Fail if not exactly 1 diamond was spawned as item entities
+                        helper.assertItemEntityCountIs(Items.DIAMOND, new BlockPos(0, 0, 0), 3, 1);
                     })
                     .thenSucceed();
         });

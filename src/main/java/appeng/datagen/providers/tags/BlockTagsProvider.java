@@ -51,10 +51,24 @@ public class BlockTagsProvider extends net.minecraft.data.tags.BlockTagsProvider
         tag(AETags.FACADE_BLOCK_WHITELIST)
                 .add(Blocks.GLASS,
                         AEBlocks.QUARTZ_GLASS.block(),
-                        AEBlocks.QUARTZ_VIBRANT_GLASS.block())
+                        AEBlocks.QUARTZ_VIBRANT_GLASS.block(),
+                        Blocks.JUKEBOX, Blocks.FURNACE, Blocks.BLAST_FURNACE, Blocks.DROPPER,
+                        Blocks.DISPENSER, Blocks.BARREL, Blocks.BEE_NEST, Blocks.BEEHIVE,
+                        Blocks.SCULK_CATALYST, Blocks.SOUL_SAND, Blocks.HONEY_BLOCK,
+                        AEBlocks.CONTROLLER.block(), AEBlocks.CRAFTING_STORAGE_1K.block(),
+                        AEBlocks.CRAFTING_STORAGE_4K.block(), AEBlocks.CRAFTING_STORAGE_16K.block(),
+                        AEBlocks.CRAFTING_STORAGE_64K.block(), AEBlocks.CRAFTING_STORAGE_256K.block(),
+                        AEBlocks.CRAFTING_MONITOR.block(), AEBlocks.CRAFTING_UNIT.block(),
+                        AEBlocks.CRAFTING_ACCELERATOR.block())
                 .addTag(ConventionTags.STAINED_GLASS_BLOCK);
         tag(AETags.GROWTH_ACCELERATABLE)
-                .addTag(ConventionTags.BUDDING_BLOCKS_BLOCKS);
+                // TODO: Should all be in some conventional tag
+                .add(Blocks.BAMBOO_SAPLING, Blocks.BAMBOO, Blocks.SUGAR_CANE, Blocks.VINE,
+                        Blocks.TWISTING_VINES, Blocks.WEEPING_VINES, Blocks.CAVE_VINES, Blocks.SWEET_BERRY_BUSH,
+                        Blocks.NETHER_WART, Blocks.KELP, Blocks.COCOA)
+                .addTag(ConventionTags.BUDDING_BLOCKS_BLOCKS)
+                .addTag(ConventionTags.CROPS)
+                .addTag(ConventionTags.SAPLINGS);
 
         // Only provide amethyst in the budding tag since that's the one we use; the other tags are for other mods
         tag(ConventionTags.BUDDING_BLOCKS_BLOCKS)

@@ -40,6 +40,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -69,13 +70,14 @@ import appeng.menu.slot.CraftingMatrixSlot;
 import appeng.menu.slot.CraftingTermSlot;
 import appeng.menu.slot.DisabledSlot;
 import appeng.menu.slot.FakeSlot;
-import appeng.menu.slot.InaccessibleSlot;
 import appeng.menu.slot.RestrictedInputSlot;
+import appeng.parts.AEBasePart;
 import appeng.util.ConfigMenuInventory;
 import appeng.util.Platform;
 
 public abstract class AEBaseMenu extends AbstractContainerMenu {
     private static final int MAX_STRING_LENGTH = 32767;
+    private static final int MAX_CONTAINER_TRANSFER_ITERATIONS = 256;
     private static final String HIDE_SLOT = "HideSlot";
 
     private final IActionSource mySrc;
@@ -230,6 +232,16 @@ public abstract class AEBaseMenu extends AbstractContainerMenu {
         }
     }
 
+    @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        // Do not allow swapping with off-hand if the off-hand slot is locked
+        if (clickType == ClickType.SWAP && isPlayerInventorySlotLocked(Inventory.SLOT_OFFHAND)) {
+            return;
+        }
+
+        super.clicked(slotId, button, clickType, player);
+    }
+
     protected Slot addSlot(Slot slot, SlotSemantic semantic) {
         slot = this.addSlot(slot);
 
@@ -313,6 +325,12 @@ public abstract class AEBaseMenu extends AbstractContainerMenu {
                     && this.blockEntity.getLevel().getBlockEntity(this.blockEntity.getBlockPos()) != this.blockEntity) {
                 this.setValidMenu(false);
             }
+            if (this.part instanceof AEBasePart basePart) {
+                var host = basePart.getHost();
+                if (host == null || !host.isInWorld() || host.getPart(basePart.getSide()) != basePart) {
+                    setValidMenu(false);
+                }
+            }
 
             if (dataSync.hasChanges()) {
                 sendPacketToClient(new GuiDataSyncPacket(containerId, dataSync::writeUpdate));
@@ -326,7 +344,7 @@ public abstract class AEBaseMenu extends AbstractContainerMenu {
      * Check if a given slot is considered to be "on the player side" for the purposes of shift-clicking items back and
      * forth between the opened menu and the player's inventory.
      */
-    private boolean isPlayerSideSlot(Slot slot) {
+    public boolean isPlayerSideSlot(Slot slot) {
         if (slot.container == playerInventory) {
             return true;
         }
@@ -336,6 +354,7 @@ public abstract class AEBaseMenu extends AbstractContainerMenu {
                 || slotSemantic == SlotSemantics.PLAYER_HOTBAR
                 || slotSemantic == SlotSemantics.TOOLBOX
                 // The crafting grid in the crafting terminal also shift-clicks into the network
+                // We specifically block moving from network into this slot type though
                 || slotSemantic == SlotSemantics.CRAFTING_GRID;
     }
 
@@ -374,159 +393,108 @@ public abstract class AEBaseMenu extends AbstractContainerMenu {
             return ItemStack.EMPTY;
         }
 
-        final Slot clickSlot = this.slots.get(idx);
-        boolean playerSide = isPlayerSideSlot(clickSlot);
+        var clickSlot = this.slots.get(idx);
 
-        if (clickSlot instanceof DisabledSlot || clickSlot instanceof InaccessibleSlot) {
+        // Vanilla will check this before calling this method, but we do use it in other contexts as well (move region)
+        if (!clickSlot.mayPickup(player)) {
             return ItemStack.EMPTY;
         }
-        if (clickSlot.hasItem()) {
-            ItemStack tis = clickSlot.getItem();
 
-            if (tis.isEmpty()) {
-                return ItemStack.EMPTY;
-            }
-
-            final List<Slot> selectedSlots = new ArrayList<>();
-
-            // Gather a list of valid destinations.
-            if (playerSide) {
-                tis = this.transferStackToMenu(tis);
-
-                if (!tis.isEmpty()) {
-                    // target slots in the menu...
-                    for (Slot cs : this.slots) {
-                        if (!isPlayerSideSlot(cs) && !(cs instanceof FakeSlot) && !(cs instanceof CraftingMatrixSlot)
-                                && cs.mayPlace(tis)) {
-                            selectedSlots.add(cs);
-                        }
-                    }
-                }
-            } else {
-                tis = tis.copy();
-
-                // target slots in the menu...
-                for (Slot cs : this.slots) {
-                    if (isPlayerSideSlot(cs) && !(cs instanceof FakeSlot) && !(cs instanceof CraftingMatrixSlot)
-                            && cs.mayPlace(tis)) {
-                        selectedSlots.add(cs);
-                    }
-                }
-            }
-
-            // Handle Fake Slot Shift clicking.
-            if (selectedSlots.isEmpty() && playerSide && !tis.isEmpty()) {
-                // target slots in the menu...
-                for (Slot cs : this.slots) {
-                    if (cs instanceof FakeSlot && !isPlayerSideSlot(cs)) {
-                        var destination = cs.getItem();
-                        if (ItemStack.isSameItemSameTags(destination, tis)) {
-                            break; // Item is already in the filter
-                        } else if (destination.isEmpty()) {
-                            cs.set(tis.copy());
-                            // ???
-                            this.broadcastChanges();
-                            break;
-                        }
-                    }
-                }
-            }
-
-            if (!tis.isEmpty()) {
-                // find slots to stack the item into
-                for (Slot d : selectedSlots) {
-                    if (d.mayPlace(tis) && d.hasItem() && x(clickSlot, tis, d)) {
-                        return ItemStack.EMPTY;
-                    }
-                }
-
-                // FIXME figure out whats the difference between this and the one above ?!
-                // any match..
-                for (Slot d : selectedSlots) {
-                    if (d.mayPlace(tis)) {
-                        if (d.hasItem()) {
-                            if (x(clickSlot, tis, d)) {
-                                return ItemStack.EMPTY;
-                            }
-                        } else {
-                            int maxSize = tis.getMaxStackSize();
-                            if (maxSize > d.getMaxStackSize()) {
-                                maxSize = d.getMaxStackSize();
-                            }
-
-                            final ItemStack tmp = tis.copy();
-                            if (tmp.getCount() > maxSize) {
-                                tmp.setCount(maxSize);
-                            }
-
-                            tis.setCount(tis.getCount() - tmp.getCount());
-                            d.set(tmp);
-
-                            if (tis.getCount() <= 0) {
-                                clickSlot.set(ItemStack.EMPTY);
-                                d.setChanged();
-
-                                this.broadcastChanges();
-                                return ItemStack.EMPTY;
-                            } else {
-                                this.broadcastChanges();
-                            }
-                        }
-                    }
-                }
-            }
-
-            clickSlot.set(!tis.isEmpty() ? tis : ItemStack.EMPTY);
+        var stackToMove = clickSlot.getItem();
+        if (stackToMove.isEmpty()) {
+            return ItemStack.EMPTY;
         }
 
-        // ???
-        this.broadcastChanges();
+        // Gather a list of valid destinations.
+        var destinationSlots = new ArrayList<Slot>();
+        var fromPlayerSide = isPlayerSideSlot(clickSlot);
+        if (fromPlayerSide) {
+            stackToMove = this.transferStackToMenu(stackToMove);
+
+            if (!stackToMove.isEmpty()) {
+                // target slots in the menu...
+                for (Slot candidateSLot : this.slots) {
+                    if (!isPlayerSideSlot(candidateSLot)
+                            && !(candidateSLot instanceof FakeSlot)
+                            && !(candidateSLot instanceof CraftingMatrixSlot)
+                            && candidateSLot.mayPlace(stackToMove)) {
+                        destinationSlots.add(candidateSLot);
+                    }
+                }
+            }
+        } else {
+            stackToMove = stackToMove.copy();
+
+            // Slot semantics to target on the player-side based on priority
+            // This prevents items from being moved into the hotbar first
+            for (var semantic : getPlayerSideSlotSemanticsByPriority()) {
+                for (var candidateSlot : getSlots(semantic)) {
+                    if (isPlayerSideSlot(candidateSlot)
+                            && !(candidateSlot instanceof FakeSlot)
+                            && !(candidateSlot instanceof CraftingMatrixSlot)
+                            && candidateSlot.mayPlace(stackToMove)) {
+                        destinationSlots.add(candidateSlot);
+                    }
+                }
+            }
+        }
+
+        // Handle Fake Slot Shift clicking.
+        if (destinationSlots.isEmpty() && fromPlayerSide && !stackToMove.isEmpty()) {
+            for (Slot cs : this.slots) {
+                if (cs instanceof FakeSlot && !isPlayerSideSlot(cs)) {
+                    var destination = cs.getItem();
+                    if (ItemStack.isSameItemSameTags(destination, stackToMove)) {
+                        break; // Item is already in the filter
+                    } else if (destination.isEmpty()) {
+                        cs.set(stackToMove.copy());
+                        // ???
+                        this.broadcastChanges();
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Prefer stacking into slots that already have the same in them
+        if (!stackToMove.isEmpty()) {
+            for (var dest : destinationSlots) {
+                if (dest.hasItem() && (stackToMove = dest.safeInsert(stackToMove)).isEmpty()) {
+                    break;
+                }
+            }
+        }
+
+        // Now try placing it in empty slots, if it's not already fully consumed
+        if (!stackToMove.isEmpty()) {
+            for (var dest : destinationSlots) {
+                if (!dest.hasItem() && (stackToMove = dest.safeInsert(stackToMove)).isEmpty()) {
+                    break;
+                }
+            }
+        }
+
+        // While we did modify stackToMove in-place, this causes the container to be notified of the change
+        clickSlot.set(stackToMove.isEmpty() ? ItemStack.EMPTY : stackToMove);
+
         return ItemStack.EMPTY;
     }
 
-    private boolean x(Slot clickSlot, ItemStack tis, Slot d) {
-        final ItemStack t = d.getItem().copy();
-
-        if (ItemStack.isSameItemSameTags(t, tis)) {
-            int maxSize = t.getMaxStackSize();
-            if (maxSize > d.getMaxStackSize()) {
-                maxSize = d.getMaxStackSize();
-            }
-
-            int placeable = maxSize - t.getCount();
-            if (placeable > 0) {
-                if (tis.getCount() < placeable) {
-                    placeable = tis.getCount();
-                }
-
-                t.setCount(t.getCount() + placeable);
-                tis.setCount(tis.getCount() - placeable);
-
-                d.set(t);
-
-                if (tis.getCount() <= 0) {
-                    clickSlot.set(ItemStack.EMPTY);
-                    d.setChanged();
-
-                    // ???
-                    this.broadcastChanges();
-                    // ???
-                    this.broadcastChanges();
-                    return true;
-                } else {
-                    // ???
-                    this.broadcastChanges();
-                }
-            }
-        }
-        return false;
+    /**
+     * @return A list of the slot semantics that are considered to be on the player side for the purposes of moving
+     *         stacks between the player and menu (and vice-versa). Should be in the order of priority for moving back
+     *         to the player.
+     */
+    protected List<SlotSemantic> getPlayerSideSlotSemanticsByPriority() {
+        return List.of(SlotSemantics.TOOLBOX, SlotSemantics.PLAYER_INVENTORY,
+                SlotSemantics.PLAYER_HOTBAR);
     }
 
     @Override
-    public boolean stillValid(Player PlayerEntity) {
+    public boolean stillValid(Player player) {
         if (this.isValidMenu()) {
             if (this.blockEntity instanceof Container) {
-                return ((Container) this.blockEntity).stillValid(PlayerEntity);
+                return ((Container) this.blockEntity).stillValid(player);
             }
             return true;
         }
@@ -568,12 +536,13 @@ public abstract class AEBaseMenu extends AbstractContainerMenu {
         }
         var s = this.getSlot(slot);
 
-        if (s instanceof CraftingTermSlot) {
+        if (s instanceof CraftingTermSlot craftingTermSlot) {
             switch (action) {
                 case CRAFT_SHIFT:
+                case CRAFT_ALL:
                 case CRAFT_ITEM:
                 case CRAFT_STACK:
-                    ((CraftingTermSlot) s).doClick(action, player);
+                    craftingTermSlot.doClick(action, player);
                 default:
             }
         }
@@ -590,27 +559,27 @@ public abstract class AEBaseMenu extends AbstractContainerMenu {
             var realInv = configInv.getDelegate();
             var realInvSlot = appEngSlot.slot;
 
-            if (action == InventoryAction.FILL_ITEM) {
+            if (action == InventoryAction.FILL_ITEM || action == InventoryAction.FILL_ENTIRE_ITEM) {
                 var what = realInv.getKey(realInvSlot);
                 handleFillingHeldItem(
                         (amount, mode) -> realInv.extract(realInvSlot, what, amount, mode),
-                        what);
-            } else if (action == InventoryAction.EMPTY_ITEM) {
-                handleEmptyHeldItem((what, amount, mode) -> realInv.insert(realInvSlot, what, amount, mode));
+                        what, action == InventoryAction.FILL_ENTIRE_ITEM);
+            } else if (action == InventoryAction.EMPTY_ITEM || action == InventoryAction.EMPTY_ENTIRE_ITEM) {
+                handleEmptyHeldItem((what, amount, mode) -> realInv.insert(realInvSlot, what, amount, mode),
+                        action == InventoryAction.EMPTY_ENTIRE_ITEM);
             }
         }
 
         if (action == InventoryAction.MOVE_REGION) {
-            final List<Slot> from = new ArrayList<>();
-
-            for (Slot j : this.slots) {
-                if (j != null && j.getClass() == s.getClass() && !(j instanceof CraftingTermSlot)) {
-                    from.add(j);
+            var slotSemantic = getSlotSemantic(s);
+            if (slotSemantic != null) {
+                // Avoid potential concurrent modification i.e. if an upgrade is moved into the machine
+                List<Slot> slotsToMove = List.copyOf(getSlots(slotSemantic));
+                for (var slotToMove : slotsToMove) {
+                    quickMoveStack(player, slotToMove.index);
                 }
-            }
-
-            for (Slot fr : from) {
-                this.quickMoveStack(player, fr.index);
+            } else {
+                quickMoveStack(player, s.index);
             }
         }
 
@@ -621,38 +590,53 @@ public abstract class AEBaseMenu extends AbstractContainerMenu {
     }
 
     protected final void handleFillingHeldItem(FillingSource source, AEKey what) {
+        handleFillingHeldItem(source, what, false);
+    }
+
+    protected final void handleFillingHeldItem(FillingSource source, AEKey what, boolean fillAll) {
         var ctx = StackInteractions.findCarriedContextForKey(what, getPlayer(), this);
         if (ctx == null) {
             return;
         }
 
-        // Check if we can pull out of the system
-        var canPull = source.extract(Long.MAX_VALUE, Actionable.SIMULATE);
-        if (canPull <= 0) {
-            return;
+        long amount = fillAll ? Long.MAX_VALUE : what.getAmountPerUnit();
+        boolean filled = false;
+        int maxIterations = fillAll ? MAX_CONTAINER_TRANSFER_ITERATIONS : 1;
+
+        while (maxIterations > 0) {
+            // Check if we can pull out of the system
+            var canPull = source.extract(amount, Actionable.SIMULATE);
+            if (canPull <= 0) {
+                break;
+            }
+
+            // Check how much we can store in the item
+            long amountAllowed = ctx.insert(what, canPull, Actionable.SIMULATE);
+            if (amountAllowed == 0) {
+                break; // Nothing.
+            }
+
+            // Now actually pull out of the system
+            var extracted = source.extract(amountAllowed, Actionable.MODULATE);
+            if (extracted <= 0) {
+                // Something went wrong
+                AELog.error("Unable to pull fluid out of the ME system even though the simulation said yes ");
+                break;
+            }
+
+            // Actually store possible amount in the held item
+            long inserted = ctx.insert(what, extracted, Actionable.MODULATE);
+            if (inserted == 0) {
+                break;
+            }
+
+            filled = true;
+            maxIterations--;
         }
 
-        // Check how much we can store in the item
-        long amountAllowed = ctx.insert(what, canPull, Actionable.SIMULATE);
-        if (amountAllowed == 0) {
-            return; // Nothing.
+        if (filled) {
+            ctx.playFillSound(getPlayer(), what);
         }
-
-        // Now actually pull out of the system
-        var extracted = source.extract(amountAllowed, Actionable.MODULATE);
-        if (extracted <= 0) {
-            // Something went wrong
-            AELog.error("Unable to pull fluid out of the ME system even though the simulation said yes ");
-            return;
-        }
-
-        // How much could fit into the carried container
-        long inserted = ctx.insert(what, extracted, Actionable.MODULATE);
-        if (inserted == 0) {
-            return;
-        }
-
-        ctx.playFillSound(getPlayer(), what);
     }
 
     protected interface EmptyingSink {
@@ -660,6 +644,10 @@ public abstract class AEBaseMenu extends AbstractContainerMenu {
     }
 
     protected final void handleEmptyHeldItem(EmptyingSink sink) {
+        handleEmptyHeldItem(sink, false);
+    }
+
+    protected final void handleEmptyHeldItem(EmptyingSink sink, boolean emptyAll) {
         var ctx = StackInteractions.findCarriedContext(null, getPlayer(), this);
         if (ctx == null) {
             return;
@@ -667,34 +655,50 @@ public abstract class AEBaseMenu extends AbstractContainerMenu {
 
         // See how much we can drain from the item
         var content = ctx.getExtractableContent();
-        if (content == null) {
+        if (content == null || content.amount() == 0) {
             return;
         }
 
         var what = content.what();
-        var amount = content.amount();
+        long amount = emptyAll ? Long.MAX_VALUE : what.getAmountPerUnit();
+        int maxIterations = emptyAll ? MAX_CONTAINER_TRANSFER_ITERATIONS : 1;
+        boolean emptied = false;
 
-        // Check if we can push into the system
-        var canInsert = sink.insert(what, amount, Actionable.SIMULATE);
-        if (canInsert <= 0) {
-            return;
+        while (maxIterations > 0) {
+            // Check if we can pull out of the container
+            var canExtract = ctx.extract(what, amount, Actionable.SIMULATE);
+            if (canExtract <= 0) {
+                break;
+            }
+
+            // Check if we can push into the system
+            var amountAllowed = sink.insert(what, canExtract, Actionable.SIMULATE);
+            if (amountAllowed <= 0) {
+                break;
+            }
+
+            // Actually drain
+            var extracted = ctx.extract(what, amountAllowed, Actionable.MODULATE);
+            if (extracted != amountAllowed) {
+                AELog.error(
+                        "Fluid item [%s] reported a different possible amount to drain than it actually provided.",
+                        getCarried());
+                break;
+            }
+
+            // Actually push into the system
+            if (sink.insert(what, extracted, Actionable.MODULATE) != extracted) {
+                AELog.error("Failed to insert previously simulated %s into ME system", what);
+                break;
+            }
+
+            emptied = true;
+            maxIterations--;
         }
 
-        // Actually drain
-        var extracted = ctx.extract(what, canInsert, Actionable.MODULATE);
-        if (extracted != canInsert) {
-            AELog.error(
-                    "Fluid item [%s] reported a different possible amount to drain than it actually provided.",
-                    getCarried());
-            return;
+        if (emptied) {
+            ctx.playEmptySound(getPlayer(), what);
         }
-
-        if (sink.insert(what, extracted, Actionable.MODULATE) != extracted) {
-            AELog.error("Failed to insert previously simulated %s into ME system", what);
-            return;
-        }
-
-        ctx.playEmptySound(getPlayer(), what);
     }
 
     private void handleFakeSlotAction(FakeSlot fakeSlot, InventoryAction action) {

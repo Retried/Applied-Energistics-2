@@ -35,6 +35,7 @@ public class BlockModelProvider extends AE2BlockStateProvider {
         builtInModel(AEBlocks.QUARTZ_GLASS, true);
         builtInModel(AEBlocks.CABLE_BUS);
         builtInModel(AEBlocks.PAINT);
+        crystalResonanceGenerator();
         builtInBlockModel("drive");
         builtInBlockModel("spatial_pylon");
         builtInBlockModel("qnb/qnb_formed");
@@ -99,17 +100,31 @@ public class BlockModelProvider extends AE2BlockStateProvider {
         simpleBlockAndItem(AEBlocks.NOT_SO_MYSTERIOUS_CUBE, models().getExistingFile(makeId("block/mysterious_cube")));
     }
 
+    private void crystalResonanceGenerator() {
+        // The rotation is applied by the auto-rotating model
+        var modelFile = models().getExistingFile(makeId("block/crystal_resonance_generator"));
+        simpleBlockAndItem(AEBlocks.CRYSTAL_RESONANCE_GENERATOR, modelFile);
+    }
+
     private void vibrationChamber() {
-        var offModel = models().orientable(
+        var offModel = models().cube(
                 modelPath(AEBlocks.VIBRATION_CHAMBER),
-                makeId("block/vibration_chamber"),
+                makeId("block/vibration_chamber_bottom"),
+                makeId("block/vibration_chamber_top"),
                 makeId("block/vibration_chamber_front"),
-                makeId("block/vibration_chamber"));
-        var onModel = models().orientable(
-                modelPath(AEBlocks.VIBRATION_CHAMBER) + "_on",
+                makeId("block/vibration_chamber_back"),
                 makeId("block/vibration_chamber"),
+                makeId("block/vibration_chamber"))
+                .texture("particle", makeId("block/vibration_chamber"));
+        var onModel = models().cube(
+                modelPath(AEBlocks.VIBRATION_CHAMBER) + "_on",
+                makeId("block/vibration_chamber_bottom"),
+                makeId("block/vibration_chamber_top_on"),
                 makeId("block/vibration_chamber_front_on"),
-                makeId("block/vibration_chamber"));
+                makeId("block/vibration_chamber_back_on"),
+                makeId("block/vibration_chamber_on"),
+                makeId("block/vibration_chamber_on"))
+                .texture("particle", makeId("block/vibration_chamber_on"));
 
         getVariantBuilder(AEBlocks.VIBRATION_CHAMBER.block())
                 .partialState().with(VibrationChamberBlock.ACTIVE, true).setModels(new ConfiguredModel(onModel))

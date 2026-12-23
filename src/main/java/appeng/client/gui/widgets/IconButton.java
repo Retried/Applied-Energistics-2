@@ -82,7 +82,15 @@ public abstract class IconButton extends Button implements ITooltip {
             RenderSystem.enableBlend(); // FIXME: This should be the _default_ state, but some vanilla widget disables
 
             if (isFocused()) {
-                fill(poseStack, this.x - 1, this.y - 1, this.x + width + 1, this.y + height + 1, 0xFFFFFFFF);
+                // Draw 1px border with 4 quads, don't rely on the background as it can be disabled.
+                // top
+                fill(poseStack, this.x - 1, this.y - 1, this.x + width + 1, this.y, 0xFFFFFFFF);
+                // left
+                fill(poseStack, this.x - 1, this.y, this.x, this.y + height, 0xFFFFFFFF);
+                // right
+                fill(poseStack, this.x + width, this.y, this.x + width + 1, this.y + height, 0xFFFFFFFF);
+                // bottom
+                fill(poseStack, this.x - 1, this.y + height, this.x + width + 1, this.y + height + 1, 0xFFFFFFFF);
             }
 
             if (this.halfSize) {

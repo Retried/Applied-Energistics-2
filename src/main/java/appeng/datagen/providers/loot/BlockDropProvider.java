@@ -59,11 +59,12 @@ public class BlockDropProvider extends BlockLoot implements IAE2DataProvider {
     private final Map<Block, Function<Block, LootTable.Builder>> overrides = ImmutableMap.<Block, Function<Block, LootTable.Builder>>builder()
             .put(AEBlocks.MATRIX_FRAME.block(), $ -> LootTable.lootTable())
             .put(AEBlocks.MYSTERIOUS_CUBE.block(), BlockDropProvider::mysteriousCube)
-            // Budding quartz degrades by 1 with silk touch, and degrades entirely without silk touch.
-            .put(AEBlocks.FLAWLESS_BUDDING_QUARTZ.block(), b -> buddingQuartz(AEBlocks.FLAWED_BUDDING_QUARTZ))
-            .put(AEBlocks.FLAWED_BUDDING_QUARTZ.block(), b -> buddingQuartz(AEBlocks.CHIPPED_BUDDING_QUARTZ))
-            .put(AEBlocks.CHIPPED_BUDDING_QUARTZ.block(), b -> buddingQuartz(AEBlocks.DAMAGED_BUDDING_QUARTZ))
-            .put(AEBlocks.DAMAGED_BUDDING_QUARTZ.block(), b -> createSingleItemTable(AEBlocks.QUARTZ_BLOCK))
+            // Budding quartz degrades by 1 without silk touch, and does not degrade with silk touch, unless it's
+            // flawless.
+            .put(AEBlocks.FLAWLESS_BUDDING_QUARTZ.block(), b -> createSingleItemTable(AEBlocks.FLAWED_BUDDING_QUARTZ))
+            .put(AEBlocks.FLAWED_BUDDING_QUARTZ.block(), buddingQuartz(AEBlocks.CHIPPED_BUDDING_QUARTZ))
+            .put(AEBlocks.CHIPPED_BUDDING_QUARTZ.block(), buddingQuartz(AEBlocks.DAMAGED_BUDDING_QUARTZ))
+            .put(AEBlocks.DAMAGED_BUDDING_QUARTZ.block(), buddingQuartz(AEBlocks.QUARTZ_BLOCK))
             // Quartz buds drop themselves with silk touch, and 1 dust without silk touch.
             .put(AEBlocks.SMALL_QUARTZ_BUD.block(), BlockDropProvider::quartzBud)
             .put(AEBlocks.MEDIUM_QUARTZ_BUD.block(), BlockDropProvider::quartzBud)
@@ -104,8 +105,8 @@ public class BlockDropProvider extends BlockLoot implements IAE2DataProvider {
         return LootTable.lootTable().withPool(pool);
     }
 
-    private static LootTable.Builder buddingQuartz(BlockDefinition<?> degradedVersion) {
-        return createSingleItemTableWithSilkTouch(degradedVersion.block(), AEBlocks.QUARTZ_BLOCK.block());
+    private static Function<Block, LootTable.Builder> buddingQuartz(BlockDefinition<?> degradedVersion) {
+        return b -> createSingleItemTableWithSilkTouch(b, degradedVersion);
     }
 
     private static LootTable.Builder quartzBud(Block bud) {

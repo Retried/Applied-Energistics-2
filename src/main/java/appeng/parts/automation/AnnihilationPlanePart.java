@@ -48,6 +48,7 @@ import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.storage.StorageHelper;
 import appeng.api.util.AECableType;
+import appeng.core.AEConfig;
 import appeng.core.definitions.AEItems;
 import appeng.core.settings.TickRates;
 import appeng.items.parts.PartModels;
@@ -99,7 +100,8 @@ public class AnnihilationPlanePart extends BasicStatePart implements IGridTickab
         continuousGenerationTicks = 0;
         continuousGeneration = null;
         // When placed at max build height facing up, continuously generate 1 sky stone dust / 10 seconds
-        if (host.getBlockPos().getY() + 1 >= buildHeight && getSide() == Direction.UP) {
+        if (AEConfig.instance().isAnnihilationPlaneSkyDustGenerationEnabled()
+                && host.getBlockPos().getY() + 1 >= buildHeight && getSide() == Direction.UP) {
             continuousGeneration = new ContinuousGeneration(
                     AEItemKey.of(AEItems.SKY_DUST),
                     1,
@@ -155,11 +157,17 @@ public class AnnihilationPlanePart extends BasicStatePart implements IGridTickab
 
     protected List<PickupStrategy> getPickupStrategies() {
         if (pickupStrategies == null) {
+            // Don't initialize if the node is not initialized yet
+            var node = getMainNode().getNode();
+            if (node == null) {
+                return List.of();
+            }
             var self = this.getHost().getBlockEntity();
             var pos = self.getBlockPos().relative(this.getSide());
             var side = getSide().getOpposite();
+            var owner = node.getOwningPlayerProfileId();
             pickupStrategies = StackWorldBehaviors.createPickupStrategies((ServerLevel) self.getLevel(),
-                    pos, side, self, enchantments);
+                    pos, side, self, enchantments, owner);
         }
         return pickupStrategies;
     }
@@ -191,7 +199,19 @@ public class AnnihilationPlanePart extends BasicStatePart implements IGridTickab
             if (!isClientSide()) {
                 this.refresh();
             }
-        } else {
+        }
+    }
+
+    @Override
+    public void onUpdateShape(Direction side) {
+        var ourSide = getSide();
+        // A block might have been placed in front of us
+        if (side.equals(ourSide)) {
+            if (!isClientSide()) {
+                this.refresh();
+            }
+        } else if (ourSide.getAxis() != side.getAxis()) {
+            // Changes perpendicular to our side may change the connected plane model to change
             connectionHelper.updateConnections();
         }
     }
@@ -274,9 +294,13 @@ public class AnnihilationPlanePart extends BasicStatePart implements IGridTickab
 
     @Override
     public TickRateModulation tickingRequest(IGridNode node, int ticksSinceLastCall) {
+        if (!isActive()) {
+            return TickRateModulation.SLEEP;
+        }
+
         var grid = node.getGrid();
 
-        if (isActive() && continuousGeneration != null) {
+        if (continuousGeneration != null) {
             continuousGenerationTicks += ticksSinceLastCall;
             if (continuousGenerationTicks >= continuousGeneration.ticks) {
                 long amount = continuousGenerationTicks / continuousGeneration.ticks;

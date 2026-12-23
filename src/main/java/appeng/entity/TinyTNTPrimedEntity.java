@@ -42,7 +42,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Material;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 import net.minecraftforge.event.ForgeEventFactory;
@@ -176,9 +175,9 @@ public final class TinyTNTPrimedEntity extends PrimedTnt implements IEntityAddit
                                     .max(block.getExplosionResistance(state, this.level, point, ex), fluidResistance);
                             strength -= (resistance + 0.3F) * 0.11f;
 
-                            if (strength > 0.01 && state.getMaterial() != Material.AIR) {
-                                if (block.dropFromExplosion(ex)) {
-                                    block.dropResources(state, this.level, point);
+                            if (strength > 0.01 && !state.isAir()) {
+                                if (state.canDropFromExplosion(this.level, point, ex)) {
+                                    Block.dropResources(state, this.level, point, this.level.getBlockEntity(point));
                                 }
 
                                 level.setBlock(point, Blocks.AIR.defaultBlockState(), 3);

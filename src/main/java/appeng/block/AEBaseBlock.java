@@ -24,6 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
@@ -37,6 +38,7 @@ import net.minecraft.world.level.material.MaterialColor;
 import appeng.api.util.IOrientable;
 import appeng.api.util.IOrientableBlock;
 import appeng.helpers.AEMaterials;
+import appeng.hooks.WrenchHook;
 import appeng.util.Platform;
 
 public abstract class AEBaseBlock extends Block {
@@ -209,4 +211,11 @@ public abstract class AEBaseBlock extends Block {
         this.isInventory = isInventory;
     }
 
+    @Override
+    protected void spawnDestroyParticles(Level level, Player player, BlockPos pos, BlockState state) {
+        // Suppress break particles & sound when being disassembled by a wrench
+        if (!WrenchHook.isDisassembling()) {
+            super.spawnDestroyParticles(level, player, pos, state);
+        }
+    }
 }

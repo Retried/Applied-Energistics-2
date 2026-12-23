@@ -131,6 +131,7 @@ public final class AEConfig {
     private boolean disableColoredCableRecipesInJEI;
     private boolean isEnableFacadesInJEI;
     private boolean isEnableFacadeRecipesInJEI;
+    private boolean isExposeNetworkInventoryToEmi;
     private int craftingCalculationTimePerTick;
     private boolean craftingSimulatedExtraction;
 
@@ -156,12 +157,19 @@ public final class AEConfig {
     private double wirelessHighWirelessCount;
 
     // Tunnels
-    public static final double TUNNEL_POWER_LOSS = 0.05;
+    public double getP2PTunnelEnergyTax() {
+        return COMMON.p2pTunnelEnergyTax.get();
+    }
+
+    public double getP2PTunnelTransportTax() {
+        return COMMON.p2pTunnelTransportTax.get();
+    }
 
     private void syncClientConfig() {
         this.disableColoredCableRecipesInJEI = CLIENT.disableColoredCableRecipesInJEI.get();
         this.isEnableFacadesInJEI = CLIENT.enableFacadesInJEI.get();
         this.isEnableFacadeRecipesInJEI = CLIENT.enableFacadeRecipesInJEI.get();
+        this.isExposeNetworkInventoryToEmi = CLIENT.exposeInventoryToEmi.get();
         this.enableEffects = CLIENT.enableEffects.get();
         this.useLargeFonts = CLIENT.useLargeFonts.get();
         this.useColoredCraftingStatus = CLIENT.useColoredCraftingStatus.get();
@@ -225,14 +233,6 @@ public final class AEConfig {
                 + this.wirelessCostMultiplier * Math.pow(boosters, 1 + boosters / this.wirelessHighWirelessCount);
     }
 
-    public boolean isSearchTooltips() {
-        return CLIENT.searchTooltips.get();
-    }
-
-    public void setSearchTooltips(boolean enable) {
-        CLIENT.searchTooltips.set(enable);
-    }
-
     public boolean isSearchModNameInTooltips() {
         return CLIENT.searchModNameInTooltips.get();
     }
@@ -289,7 +289,19 @@ public final class AEConfig {
         CLIENT.terminalStyle.set(setting);
     }
 
+    public double getCrystalResonanceGeneratorRate() {
+        return COMMON.crystalResonanceGeneratorRate.get();
+    }
+
     public void save() {
+    }
+
+    public void reload() {
+        clientConfigManager.load();
+        commonConfigManager.load();
+
+        syncClientConfig();
+        syncCommonConfig();
     }
 
     public PowerUnits getSelectedPowerUnit() {
@@ -303,10 +315,6 @@ public final class AEConfig {
     }
 
     // Getters
-    public boolean isBlockEntityFacadesEnabled() {
-        return COMMON.allowBlockEntityFacades.get();
-    }
-
     public boolean isDebugToolsEnabled() {
         return COMMON.debugTools.get();
     }
@@ -337,6 +345,10 @@ public final class AEConfig {
 
     public boolean isEnableFacadeRecipesInJEI() {
         return this.isEnableFacadeRecipesInJEI;
+    }
+
+    public boolean isExposeNetworkInventoryToEmi() {
+        return this.isExposeNetworkInventoryToEmi;
     }
 
     public int getCraftingCalculationTimePerTick() {
@@ -399,6 +411,10 @@ public final class AEConfig {
         return COMMON.generateMeteorites.get();
     }
 
+    public boolean isSpawnFlawlessOnlyEnabled() {
+        return COMMON.spawnFlawlessOnly.get();
+    }
+
     public boolean isMatterCanonBlockDamageEnabled() {
         return COMMON.matterCannonBlockDamage.get();
     }
@@ -417,6 +433,10 @@ public final class AEConfig {
 
     public boolean isSecurityAuditLogEnabled() {
         return COMMON.securityAuditLog.get();
+    }
+
+    public boolean isAnnihilationPlaneSkyDustGenerationEnabled() {
+        return COMMON.annihilationPlaneSkyDustGeneration.get();
     }
 
     public boolean isBlockUpdateLogEnabled() {
@@ -441,10 +461,6 @@ public final class AEConfig {
 
     public void setChannelModel(ChannelMode mode) {
         COMMON.channels.set(mode);
-    }
-
-    public int getPathfindingStepsPerTick() {
-        return COMMON.pathfindingStepsPerTick.get();
     }
 
     /**
@@ -505,8 +521,8 @@ public final class AEConfig {
         CLIENT.clearGridOnClose.set(enabled);
     }
 
-    public double getVibrationChamberEnergyPerFuelTick() {
-        return COMMON.vibrationChamberEnergyPerFuelTick.get();
+    public double getVibrationChamberBaseEnergyPerFuelTick() {
+        return COMMON.vibrationChamberBaseEnergyPerFuelTick.get();
     }
 
     public int getVibrationChamberMinEnergyPerGameTick() {
@@ -532,6 +548,7 @@ public final class AEConfig {
         public final BooleanOption disableColoredCableRecipesInJEI;
         public final BooleanOption enableFacadesInJEI;
         public final BooleanOption enableFacadeRecipesInJEI;
+        public final BooleanOption exposeInventoryToEmi;
         public final EnumOption<PowerUnits> selectedPowerUnit;
         public final BooleanOption debugGuiOverlays;
         public final BooleanOption showPlacementPreview;
@@ -544,7 +561,6 @@ public final class AEConfig {
         public final IntegerOption terminalMargin;
 
         // Search Settings
-        public final BooleanOption searchTooltips;
         public final BooleanOption searchModNameInTooltips;
         public final BooleanOption useExternalSearch;
         public final BooleanOption clearExternalSearchOnOpen;
@@ -564,6 +580,8 @@ public final class AEConfig {
                     "Show facades in JEI ingredient list");
             this.enableFacadeRecipesInJEI = client.addBoolean("enableFacadeRecipesInJEI", true,
                     "Show facade recipes in JEI for supported blocks");
+            this.exposeInventoryToEmi = client.addBoolean("exposeInventoryToEmi", false,
+                    "Expose the full network inventory to EMI, which might cause performance problems.");
             this.enableEffects = client.addBoolean("enableEffects", true);
             this.useLargeFonts = client.addBoolean("useTerminalUseLargeFont", false);
             this.useColoredCraftingStatus = client.addBoolean("useColoredCraftingStatus", true);
@@ -585,8 +603,6 @@ public final class AEConfig {
 
             // Search Settings
             var search = root.subsection("search");
-            this.searchTooltips = search.addBoolean("searchTooltips", true,
-                    "Should tooltips be searched. Performance impact");
             this.searchModNameInTooltips = search.addBoolean("searchModNameInTooltips", false,
                     "Should the mod name be included when searching in tooltips.");
             this.useExternalSearch = search.addBoolean("useExternalSearch", false,
@@ -617,16 +633,15 @@ public final class AEConfig {
         public final IntegerOption formationPlaneEntityLimit;
         public final IntegerOption craftingCalculationTimePerTick;
         public final BooleanOption craftingSimulatedExtraction;
-        public final BooleanOption allowBlockEntityFacades;
         public final BooleanOption debugTools;
         public final BooleanOption matterCannonBlockDamage;
         public final BooleanOption tinyTntBlockDamage;
         public final BooleanOption serverOpsIgnoreSecurity;
         public final EnumOption<ChannelMode> channels;
-        public final IntegerOption pathfindingStepsPerTick;
 
         public final BooleanOption disassemblyCrafting;
         public final IntegerOption growthAcceleratorSpeed;
+        public final BooleanOption annihilationPlaneSkyDustGeneration;
 
         // Spatial IO/Dimension
         public final DoubleOption spatialPowerExponent;
@@ -654,6 +669,7 @@ public final class AEConfig {
 
         // Meteors
         public final BooleanOption spawnPressesInMeteorites;
+        public final BooleanOption spawnFlawlessOnly;
 
         // Wireless
         public final DoubleOption wirelessBaseCost;
@@ -670,9 +686,12 @@ public final class AEConfig {
         // Power Ratios
         public final DoubleOption powerRatioForgeEnergy;
         public final DoubleOption powerUsageMultiplier;
+        public final DoubleOption crystalResonanceGeneratorRate;
+        public final DoubleOption p2pTunnelEnergyTax;
+        public final DoubleOption p2pTunnelTransportTax;
 
         // Vibration Chamber
-        public final DoubleOption vibrationChamberEnergyPerFuelTick;
+        public final DoubleOption vibrationChamberBaseEnergyPerFuelTick;
         public final IntegerOption vibrationChamberMinEnergyPerTick;
         public final IntegerOption vibrationChamberMaxEnergyPerTick;
 
@@ -695,16 +714,9 @@ public final class AEConfig {
                     "Server operators are not restricted by ME security terminal settings.");
             channels = general.addEnum("channels", ChannelMode.DEFAULT,
                     "Changes the channel capacity that cables provide in AE2.");
-            pathfindingStepsPerTick = general.addInt("pathfindingStepsPerTick", 4,
-                    1, 1024,
-                    "The number of pathfinding steps that are taken per tick and per grid that is booting. Lower numbers will mean booting takes longer, but less work is done per tick.");
 
             ConfigSection automation = root.subsection("automation");
             formationPlaneEntityLimit = automation.addInt("formationPlaneEntityLimit", 128);
-
-            ConfigSection facades = root.subsection("facades");
-            allowBlockEntityFacades = facades.addBoolean("allowBlockEntities", false,
-                    "Unsupported: Allows whitelisting block entities as facades. Could work, have render issues, or corrupt your world. USE AT YOUR OWN RISK.");
 
             ConfigSection craftingCPU = root.subsection("craftingCPU");
             this.craftingCalculationTimePerTick = craftingCPU.addInt("craftingCalculationTimePerTick", 5);
@@ -716,6 +728,8 @@ public final class AEConfig {
                     "Enable shift-clicking with the crafting units in hand to disassemble them.");
             growthAcceleratorSpeed = crafting.addInt("growthAccelerator", 10, 1, 100,
                     "Number of ticks between two crystal growth accelerator ticks");
+            annihilationPlaneSkyDustGeneration = crafting.addBoolean("annihilationPlaneSkyDustGeneration", true,
+                    "If enabled, an annihilation placed face up at the maximum world height will generate sky stone passively.");
 
             ConfigSection spatialio = root.subsection("spatialio");
             this.spatialPowerMultiplier = spatialio.addDouble("spatialPowerMultiplier", 1250.0);
@@ -745,6 +759,7 @@ public final class AEConfig {
             ConfigSection worldGen = root.subsection("worldGen");
 
             this.spawnPressesInMeteorites = worldGen.addBoolean("spawnPressesInMeteorites", true);
+            this.spawnFlawlessOnly = worldGen.addBoolean("spawnFlawlessOnly", false);
 
             this.generateMeteorites = worldGen.addBoolean("generateMeteorites", true);
 
@@ -764,6 +779,12 @@ public final class AEConfig {
             ConfigSection PowerRatios = root.subsection("PowerRatios");
             powerRatioForgeEnergy = PowerRatios.addDouble("ForgeEnergy", DEFAULT_FE_EXCHANGE);
             powerUsageMultiplier = PowerRatios.addDouble("UsageMultiplier", 1.0, 0.01, Double.MAX_VALUE);
+            crystalResonanceGeneratorRate = PowerRatios.addDouble("CrystalResonanceGeneratorRate", 20, 0, 1000000,
+                    "How much energy a crystal resonance generator generates per tick.");
+            p2pTunnelEnergyTax = PowerRatios.addDouble("p2pTunnelEnergyTax", 0.025, 0.0, 1.0,
+                    "The cost to transport energy through an energy P2P tunnel expressed as a factor of the transported energy.");
+            p2pTunnelTransportTax = PowerRatios.addDouble("p2pTunnelTransportTax", 0.025, 0.0, 1.0,
+                    "The cost to transport items/fluids/etc. through P2P tunnels, expressed in AE energy per equivalent I/O bus operation for the transported object type (i.e. items=per 1 item, fluids=per 125mb).");
 
             ConfigSection Condenser = root.subsection("Condenser");
             condenserMatterBallsPower = Condenser.addInt("MatterBalls", 256);
@@ -778,11 +799,11 @@ public final class AEConfig {
 
             ConfigSection vibrationChamber = root.subsection("vibrationChamber",
                     "Settings for the Vibration Chamber");
-            vibrationChamberEnergyPerFuelTick = vibrationChamber.addDouble("energyPerFuelTick", 5, 0.1, 1000,
+            vibrationChamberBaseEnergyPerFuelTick = vibrationChamber.addDouble("baseEnergyPerFuelTick", 5, 0.1, 1000,
                     "AE energy produced per fuel burn tick (reminder: coal = 1600, block of coal = 16000, lava bucket = 20000 burn ticks)");
             vibrationChamberMinEnergyPerTick = vibrationChamber.addInt("minEnergyPerGameTick", 4, 0, 1000,
                     "Minimum amount of AE/t the vibration chamber can slow down to when energy is being wasted.");
-            vibrationChamberMaxEnergyPerTick = vibrationChamber.addInt("maxEnergyPerGameTick", 40, 1, 1000,
+            vibrationChamberMaxEnergyPerTick = vibrationChamber.addInt("baseMaxEnergyPerGameTick", 40, 1, 1000,
                     "Maximum amount of AE/t the vibration chamber can speed up to when generated energy is being fully consumed.");
         }
 

@@ -1,14 +1,18 @@
 
 package appeng.datagen.providers.recipes;
 
+import java.util.List;
 import java.util.function.Consumer;
 
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.recipes.FinishedRecipe;
 import net.minecraft.data.recipes.ShapedRecipeBuilder;
 import net.minecraft.data.recipes.ShapelessRecipeBuilder;
+import net.minecraft.data.recipes.SpecialRecipeBuilder;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ItemLike;
 
 import appeng.api.ids.AEItemIds;
 import appeng.api.ids.AETags;
@@ -21,6 +25,9 @@ import appeng.core.definitions.AEParts;
 import appeng.core.definitions.ItemDefinition;
 import appeng.datagen.providers.tags.ConventionTags;
 import appeng.items.tools.powered.PortableCellItem;
+import appeng.recipes.game.AddItemUpgradeRecipe;
+import appeng.recipes.game.RemoveItemUpgradeRecipe;
+import appeng.recipes.game.StorageCellUpgradeRecipe;
 
 public class CraftingRecipes extends AE2RecipeProvider {
     public CraftingRecipes(DataGenerator generator) {
@@ -29,6 +36,10 @@ public class CraftingRecipes extends AE2RecipeProvider {
 
     @Override
     protected void buildAE2CraftingRecipes(Consumer<FinishedRecipe> consumer) {
+
+        storageCellUpgradeRecipes(consumer);
+
+        itemUpgradeRecipe(consumer);
 
         // ====================================================
         // Basic Cards
@@ -218,6 +229,16 @@ public class CraftingRecipes extends AE2RecipeProvider {
         // recipes/network
         // ====================================================
 
+        ShapedRecipeBuilder.shaped(AEBlocks.CRYSTAL_RESONANCE_GENERATOR)
+                .pattern("cfc")
+                .pattern("cqc")
+                .pattern("iii")
+                .define('i', ConventionTags.IRON_INGOT)
+                .define('f', AEBlocks.FLUIX_BLOCK)
+                .define('c', ConventionTags.COPPER_INGOT)
+                .define('q', AEItems.CERTUS_QUARTZ_CRYSTAL_CHARGED)
+                .unlockedBy(getHasName(AEBlocks.FLUIX_BLOCK), has(AEBlocks.FLUIX_BLOCK))
+                .save(consumer, AppEng.makeId("network/crystal_resonance_generator"));
         ShapedRecipeBuilder.shaped(AEBlocks.WIRELESS_ACCESS_POINT)
                 .pattern("a")
                 .pattern("b")
@@ -361,12 +382,14 @@ public class CraftingRecipes extends AE2RecipeProvider {
                 .unlockedBy("has_crystals/certus", has(ConventionTags.ALL_CERTUS_QUARTZ))
                 .save(consumer, AppEng.makeId("network/blocks/energy_energy_cell"));
         ShapedRecipeBuilder.shaped(AEBlocks.VIBRATION_CHAMBER)
-                .pattern("aaa")
+                .pattern("ded")
                 .pattern("aba")
                 .pattern("aca")
                 .define('a', ConventionTags.IRON_INGOT)
                 .define('b', Items.FURNACE)
                 .define('c', AEBlocks.ENERGY_ACCEPTOR)
+                .define('d', ConventionTags.COPPER_INGOT)
+                .define('e', ConventionTags.FLUIX_CRYSTAL)
                 .unlockedBy("has_energy_acceptor", has(AEBlocks.ENERGY_ACCEPTOR))
                 .save(consumer, AppEng.makeId("network/blocks/energy_vibration_chamber"));
         ShapedRecipeBuilder.shaped(AEBlocks.INSCRIBER)
@@ -593,13 +616,13 @@ public class CraftingRecipes extends AE2RecipeProvider {
                 .unlockedBy("has_crafting_unit", has(AEBlocks.CRAFTING_UNIT))
                 .save(consumer, AppEng.makeId("network/crafting/1k_cpu_crafting_storage"));
         ShapelessRecipeBuilder.shapeless(AEBlocks.CRAFTING_STORAGE_4K)
-                .requires(AEItems.CELL_COMPONENT_4K)
                 .requires(AEBlocks.CRAFTING_UNIT)
+                .requires(AEItems.CELL_COMPONENT_4K)
                 .unlockedBy("has_crafting_unit", has(AEBlocks.CRAFTING_UNIT))
                 .save(consumer, AppEng.makeId("network/crafting/4k_cpu_crafting_storage"));
         ShapelessRecipeBuilder.shapeless(AEBlocks.CRAFTING_STORAGE_16K)
-                .requires(AEItems.CELL_COMPONENT_16K)
                 .requires(AEBlocks.CRAFTING_UNIT)
+                .requires(AEItems.CELL_COMPONENT_16K)
                 .unlockedBy("has_crafting_unit", has(AEBlocks.CRAFTING_UNIT))
                 .save(consumer, AppEng.makeId("network/crafting/16k_cpu_crafting_storage"));
         ShapelessRecipeBuilder.shapeless(AEBlocks.CRAFTING_STORAGE_64K)
@@ -608,18 +631,18 @@ public class CraftingRecipes extends AE2RecipeProvider {
                 .unlockedBy("has_crafting_unit", has(AEBlocks.CRAFTING_UNIT))
                 .save(consumer, AppEng.makeId("network/crafting/64k_cpu_crafting_storage"));
         ShapelessRecipeBuilder.shapeless(AEBlocks.CRAFTING_STORAGE_256K)
-                .requires(AEItems.CELL_COMPONENT_256K)
                 .requires(AEBlocks.CRAFTING_UNIT)
+                .requires(AEItems.CELL_COMPONENT_256K)
                 .unlockedBy("has_crafting_unit", has(AEBlocks.CRAFTING_UNIT))
                 .save(consumer, AppEng.makeId("network/crafting/256k_cpu_crafting_storage"));
         ShapelessRecipeBuilder.shapeless(AEBlocks.CRAFTING_ACCELERATOR)
-                .requires(AEItems.ENGINEERING_PROCESSOR)
                 .requires(AEBlocks.CRAFTING_UNIT)
+                .requires(AEItems.ENGINEERING_PROCESSOR)
                 .unlockedBy("has_crafting_unit", has(AEBlocks.CRAFTING_UNIT))
                 .save(consumer, AppEng.makeId("network/crafting/cpu_crafting_accelerator"));
         ShapelessRecipeBuilder.shapeless(AEBlocks.CRAFTING_MONITOR)
-                .requires(AEParts.STORAGE_MONITOR)
                 .requires(AEBlocks.CRAFTING_UNIT)
+                .requires(AEParts.STORAGE_MONITOR)
                 .unlockedBy("has_crafting_unit", has(AEBlocks.CRAFTING_UNIT))
                 .save(consumer, AppEng.makeId("network/crafting/cpu_crafting_monitor"));
 
@@ -927,6 +950,65 @@ public class CraftingRecipes extends AE2RecipeProvider {
 
         addPaintBalls(consumer);
 
+    }
+
+    record CellUpgradeTier(String suffix, ItemDefinition<?> cell, ItemLike component) {
+    }
+
+    private void storageCellUpgradeRecipes(Consumer<FinishedRecipe> output) {
+        storageCellUpgradeRecipes(output, List.of(
+                new CellUpgradeTier("1k", AEItems.ITEM_CELL_1K, AEItems.CELL_COMPONENT_1K),
+                new CellUpgradeTier("4k", AEItems.ITEM_CELL_4K, AEItems.CELL_COMPONENT_4K),
+                new CellUpgradeTier("16k", AEItems.ITEM_CELL_16K, AEItems.CELL_COMPONENT_16K),
+                new CellUpgradeTier("64k", AEItems.ITEM_CELL_64K, AEItems.CELL_COMPONENT_64K),
+                new CellUpgradeTier("256k", AEItems.ITEM_CELL_256K, AEItems.CELL_COMPONENT_256K)));
+        storageCellUpgradeRecipes(output, List.of(
+                new CellUpgradeTier("1k", AEItems.FLUID_CELL_1K, AEItems.CELL_COMPONENT_1K),
+                new CellUpgradeTier("4k", AEItems.FLUID_CELL_4K, AEItems.CELL_COMPONENT_4K),
+                new CellUpgradeTier("16k", AEItems.FLUID_CELL_16K, AEItems.CELL_COMPONENT_16K),
+                new CellUpgradeTier("64k", AEItems.FLUID_CELL_64K, AEItems.CELL_COMPONENT_64K),
+                new CellUpgradeTier("256k", AEItems.FLUID_CELL_256K, AEItems.CELL_COMPONENT_256K)));
+        storageCellUpgradeRecipes(output, List.of(
+                new CellUpgradeTier("1k", AEItems.PORTABLE_ITEM_CELL1K, AEItems.CELL_COMPONENT_1K),
+                new CellUpgradeTier("4k", AEItems.PORTABLE_ITEM_CELL4K, AEItems.CELL_COMPONENT_4K),
+                new CellUpgradeTier("16k", AEItems.PORTABLE_ITEM_CELL16K, AEItems.CELL_COMPONENT_16K),
+                new CellUpgradeTier("64k", AEItems.PORTABLE_ITEM_CELL64K, AEItems.CELL_COMPONENT_64K),
+                new CellUpgradeTier("256k", AEItems.PORTABLE_ITEM_CELL256K, AEItems.CELL_COMPONENT_256K)));
+        storageCellUpgradeRecipes(output, List.of(
+                new CellUpgradeTier("1k", AEItems.PORTABLE_FLUID_CELL1K, AEItems.CELL_COMPONENT_1K),
+                new CellUpgradeTier("4k", AEItems.PORTABLE_FLUID_CELL4K, AEItems.CELL_COMPONENT_4K),
+                new CellUpgradeTier("16k", AEItems.PORTABLE_FLUID_CELL16K, AEItems.CELL_COMPONENT_16K),
+                new CellUpgradeTier("64k", AEItems.PORTABLE_FLUID_CELL64K, AEItems.CELL_COMPONENT_64K),
+                new CellUpgradeTier("256k", AEItems.PORTABLE_FLUID_CELL256K, AEItems.CELL_COMPONENT_256K)));
+    }
+
+    private void storageCellUpgradeRecipes(Consumer<FinishedRecipe> output, List<CellUpgradeTier> tiers) {
+        for (int i = 0; i < tiers.size(); i++) {
+            var fromTier = tiers.get(i);
+            var inputCell = fromTier.cell().asItem();
+            var inputId = fromTier.cell().id();
+            var resultComponent = fromTier.component().asItem();
+
+            // Allow a direct upgrade to any higher tier
+            for (int j = i + 1; j < tiers.size(); j++) {
+                var toTier = tiers.get(j);
+                var resultCell = toTier.cell().asItem();
+                var inputComponent = toTier.component().asItem();
+
+                var recipeId = new ResourceLocation(inputId.getNamespace(),
+                        "upgrade/" + inputId.getPath() + "_to_" + toTier.suffix);
+
+                output.accept(new StorageCellUpgradeRecipe.Result(new StorageCellUpgradeRecipe(
+                        recipeId, inputCell, inputComponent, resultCell, resultComponent)));
+            }
+        }
+    }
+
+    private void itemUpgradeRecipe(Consumer<FinishedRecipe> consumer) {
+        SpecialRecipeBuilder.special(AddItemUpgradeRecipe.SERIALIZER)
+                .save(consumer, AppEng.makeId("add_item_upgrade").toString());
+        SpecialRecipeBuilder.special(RemoveItemUpgradeRecipe.SERIALIZER)
+                .save(consumer, AppEng.makeId("remove_item_upgrade").toString());
     }
 
     private void portableCell(Consumer<FinishedRecipe> consumer, ItemDefinition<PortableCellItem> cell) {

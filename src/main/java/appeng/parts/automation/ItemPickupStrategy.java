@@ -3,7 +3,9 @@ package appeng.parts.automation;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.UUID;
+
+import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -28,7 +30,6 @@ import net.minecraft.world.phys.AABB;
 
 import appeng.api.behaviors.PickupSink;
 import appeng.api.behaviors.PickupStrategy;
-import appeng.api.behaviors.PickupStrategy.Result;
 import appeng.api.config.Actionable;
 import appeng.api.config.PowerMultiplier;
 import appeng.api.networking.energy.IEnergySource;
@@ -51,15 +52,18 @@ public class ItemPickupStrategy implements PickupStrategy {
     private final BlockPos pos;
     private final Direction side;
     private final Map<Enchantment, Integer> enchantments;
+    @Nullable
+    private final UUID ownerUuid;
 
     private boolean isAccepting = true;
 
     public ItemPickupStrategy(ServerLevel level, BlockPos pos, Direction side, BlockEntity host,
-            Map<Enchantment, Integer> enchantments) {
+            Map<Enchantment, Integer> enchantments, @Nullable UUID owningPlayerId) {
         this.level = level;
         this.pos = pos;
         this.side = side;
         this.enchantments = enchantments;
+        this.ownerUuid = owningPlayerId;
     }
 
     @Override
@@ -127,6 +131,8 @@ public class ItemPickupStrategy implements PickupStrategy {
             var inserted = storeItemStack(sink, item);
             // If inserting the item fully was not possible, drop it as an item entity instead if the storage clears up,
             // we'll pick it up that way
+            // This will mainly be the case with storages like a compacting drawer (where two inserts can simulate
+            // correctly but only one will succeed)
             if (inserted < item.getCount()) {
                 item.shrink(inserted);
                 Platform.spawnDrops(level, pos, Collections.singletonList(item));
@@ -215,11 +221,11 @@ public class ItemPickupStrategy implements PickupStrategy {
         var ignoreAirAndFluids = material == Material.AIR || material.isLiquid();
 
         return !ignoreAirAndFluids && hardness >= 0f && level.isLoaded(pos)
-                && level.mayInteract(Platform.getPlayer(level), pos);
+                && level.mayInteract(Platform.getFakePlayer(level, ownerUuid), pos);
     }
 
     protected List<ItemStack> obtainBlockDrops(ServerLevel level, BlockPos pos) {
-        var fakePlayer = Platform.getPlayer(level);
+        var fakePlayer = Platform.getFakePlayer(level, ownerUuid);
         var state = level.getBlockState(pos);
         var blockEntity = level.getBlockEntity(pos);
 
@@ -252,32 +258,34 @@ public class ItemPickupStrategy implements PickupStrategy {
 
         if (enchantments != null) {
             var efficiencyFactor = 1f;
-            var efficiencyLevel = 0;
-            if (enchantments.containsKey(Enchantments.BLOCK_EFFICIENCY)) {
+            var efficiencyLevel = enchantments.getOrDefault(Enchantments.BLOCK_EFFICIENCY, 0);
+            if (efficiencyLevel > 0) {
                 // Reduce total energy usage incurred by other enchantments by 15% per Efficiency level.
-                efficiencyLevel = enchantments.get(Enchantments.BLOCK_EFFICIENCY);
                 efficiencyFactor *= Math.pow(0.85, efficiencyLevel);
             }
-            if (enchantments.containsKey(Enchantments.UNBREAKING)) {
+            var unbreakingLevel = enchantments.getOrDefault(Enchantments.UNBREAKING, 0);
+            if (unbreakingLevel > 0) {
                 // Give plane only a (100 / (level + 1))% chance to use energy.
                 // This is similar to vanilla Unbreaking behaviour for tools.
-                int randomNumber = ThreadLocalRandom.current().nextInt(enchantments.get(Enchantments.UNBREAKING) + 1);
+                int randomNumber = level.getRandom().nextInt(unbreakingLevel + 1);
                 useEnergy = randomNumber == 0;
             }
-            var levelSum = enchantments.values().stream().reduce(0, Integer::sum) - efficiencyLevel;
-            requiredEnergy *= 8 * levelSum * efficiencyFactor;
+            // Increase energy usage 8x for each *other* enchantment that might affect the pickup.
+            // Ignore efficiency & unbreaking since we did account for them here explicitly.
+            var levelSum = enchantments.values().stream().reduce(0, Integer::sum) - efficiencyLevel - unbreakingLevel;
+            requiredEnergy *= (levelSum > 0 ? 8 * levelSum : 1) * efficiencyFactor;
         }
 
         return useEnergy ? requiredEnergy : 0;
     }
 
     /**
-     * Checks if the network can store the possible drops.
+     * Checks if the network can store the drops.
      * <p>
      * It also sets isAccepting to false, if the item can not be stored.
      *
      * @param itemStacks an array of {@link ItemStack} to test
-     * @return true, if the network can store at least a single item of all drops or no drops are reported
+     * @return true, if the network can store all drops or no drops are reported
      */
     private boolean canStoreItemStacks(PickupSink sink, List<ItemStack> itemStacks) {
         var canStore = itemStacks.isEmpty();
@@ -285,7 +293,7 @@ public class ItemPickupStrategy implements PickupStrategy {
         for (var itemStack : itemStacks) {
             var itemToTest = AEItemKey.of(itemStack);
             var inserted = sink.insert(itemToTest, itemStack.getCount(), Actionable.SIMULATE);
-            if (inserted > 0) {
+            if (inserted == itemStack.getCount()) {
                 canStore = true;
             }
         }

@@ -26,16 +26,18 @@ import java.util.Objects;
 import javax.annotation.Nullable;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.InputConstants.Key;
 import com.mojang.blaze3d.vertex.PoseStack;
 
 import org.lwjgl.glfw.GLFW;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -53,6 +55,7 @@ import appeng.api.stacks.AmountFormat;
 import appeng.api.storage.AEKeyFilter;
 import appeng.api.util.IConfigManager;
 import appeng.api.util.IConfigurableObject;
+import appeng.client.Hotkeys;
 import appeng.client.Point;
 import appeng.client.gui.AEBaseScreen;
 import appeng.client.gui.AESubScreen;
@@ -70,6 +73,7 @@ import appeng.client.gui.widgets.ToolboxPanel;
 import appeng.client.gui.widgets.UpgradesPanel;
 import appeng.core.AEConfig;
 import appeng.core.AELog;
+import appeng.core.AppEng;
 import appeng.core.localization.ButtonToolTips;
 import appeng.core.localization.GuiText;
 import appeng.core.localization.Tooltips;
@@ -78,19 +82,21 @@ import appeng.core.sync.packets.ConfigValuePacket;
 import appeng.core.sync.packets.MEInteractionPacket;
 import appeng.core.sync.packets.SwitchGuisPacket;
 import appeng.helpers.InventoryAction;
+import appeng.integration.abstraction.ItemListMod;
 import appeng.items.storage.ViewCellItem;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.common.GridInventoryEntry;
 import appeng.menu.me.common.MEStorageMenu;
 import appeng.menu.me.crafting.CraftingStatusMenu;
 import appeng.menu.me.interaction.StackInteractions;
-import appeng.util.ExternalSearch;
 import appeng.util.IConfigManagerListener;
 import appeng.util.Platform;
 import appeng.util.prioritylist.IPartitionList;
 
 public class MEStorageScreen<C extends MEStorageMenu>
         extends AEBaseScreen<C> implements ISortSource, IConfigManagerListener {
+
+    private static final Logger LOG = LoggerFactory.getLogger(MEStorageScreen.class);
 
     private static final String TEXT_ID_ENTRIES_SHOWN = "entriesShown";
 
@@ -197,7 +203,7 @@ public class MEStorageScreen<C extends MEStorageMenu>
 
         // Clear external search on open if configured, but not upon returning from a sub-screen
         if (!menu.isReturnedFromSubScreen() && config.isUseExternalSearch() && config.isClearExternalSearchOnOpen()) {
-            ExternalSearch.clearExternalSearchText();
+            ItemListMod.setSearchText("");
         }
     }
 
@@ -217,11 +223,30 @@ public class MEStorageScreen<C extends MEStorageMenu>
             AELog.debug("Clicked on grid inventory entry serial=%s, key=%s", entry.getSerial(), entry.getWhat());
         }
 
-        // Is there an emptying action? If so, send it to the server
-        if (mouseButton == 1 && clickType == ClickType.PICKUP && !menu.getCarried().isEmpty()) {
+        // Left-Clicking on an entry that is supported by a container strategy will either fill the currently
+        // held container, or it will consume a container from the grid to be filled.
+        // Holding shift tries to fill the entire container, while only transferring a single unit otherwise.
+        if (mouseButton == 0 && entry != null && StackInteractions.isKeySupported(entry.getWhat())) {
+            InventoryAction action;
+            if (clickType != ClickType.QUICK_MOVE) {
+                action = InventoryAction.FILL_ITEM; // Simple click fills item in hand or puts filled item in hand
+            } else {
+                // Shift-click on fluid with an empty hand -> move filled container to player
+                action = menu.getCarried().isEmpty() ? InventoryAction.FILL_ENTIRE_ITEM_MOVE_TO_PLAYER
+                        : InventoryAction.FILL_ENTIRE_ITEM;
+            }
+
+            menu.handleInteraction(entry.getSerial(), action);
+            return;
+        }
+
+        // Right-clicking with an item in hand tries to empty the container into the network
+        // Holding shift tries to empty the entire container, while only transferring a single unit otherwise.
+        if (mouseButton == 1 && !menu.getCarried().isEmpty()) {
             var emptyingAction = StackInteractions.getEmptyingAction(menu.getCarried());
             if (emptyingAction != null && menu.isKeyVisible(emptyingAction.what())) {
-                menu.handleInteraction(-1, InventoryAction.EMPTY_ITEM);
+                menu.handleInteraction(-1, clickType == ClickType.QUICK_MOVE ? InventoryAction.EMPTY_ENTIRE_ITEM
+                        : InventoryAction.EMPTY_ITEM);
                 return;
             }
         }
@@ -238,8 +263,8 @@ public class MEStorageScreen<C extends MEStorageMenu>
 
         long serial = entry.getSerial();
 
-        // Move as many items of a single type as possible
         if (InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_KEY_SPACE)) {
+            // Move everything from the same group of slots (i.e. player inventory excluding hotbar)
             menu.handleInteraction(serial, InventoryAction.MOVE_REGION);
         } else {
             InventoryAction action = null;
@@ -261,7 +286,7 @@ public class MEStorageScreen<C extends MEStorageMenu>
                     action = mouseButton == 1 ? InventoryAction.PICKUP_SINGLE : InventoryAction.SHIFT_CLICK;
                     break;
 
-                case CLONE: // creative dupe:
+                case CLONE: // Pick Block: autocraft or Creative dupe
                     if (entry.isCraftable()) {
                         menu.handleInteraction(serial, InventoryAction.AUTO_CRAFT);
                         return;
@@ -270,8 +295,8 @@ public class MEStorageScreen<C extends MEStorageMenu>
                     }
                     break;
 
-                default:
                 case THROW: // drop item:
+                default:
             }
 
             if (action != null) {
@@ -358,7 +383,7 @@ public class MEStorageScreen<C extends MEStorageMenu>
     private void updateSearch() {
         if (config.isUseExternalSearch()) {
             this.searchField.setVisible(false);
-            var externalSearchText = ExternalSearch.getExternalSearchText();
+            var externalSearchText = ItemListMod.getSearchText();
             if (!Objects.equals(repo.getSearchString(), externalSearchText)) {
                 setSearchText(externalSearchText);
             }
@@ -377,18 +402,18 @@ public class MEStorageScreen<C extends MEStorageMenu>
 
             // This can change due to changes in the search settings sub-screen
             this.searchField.setTooltipMessage(List.of(
-                    config.isSearchTooltips() ? GuiText.SearchTooltipIncludingTooltips.text()
-                            : GuiText.SearchTooltip.text(),
+                    GuiText.SearchTooltip.text(),
                     GuiText.SearchTooltipModId.text(),
-                    GuiText.SearchTooltipItemId.text(),
-                    GuiText.SearchTooltipTag.text()));
+                    GuiText.SearchTooltipTag.text(),
+                    GuiText.SearchTooltipToolTips.text(),
+                    GuiText.SearchTooltipItemId.text()));
 
             // Sync the search text both ways but make the direction depend on which search has the focus
             if (config.isSyncWithExternalSearch()) {
                 if (searchField.isFocused()) {
-                    ExternalSearch.setExternalSearchText(searchField.getValue());
-                } else if (ExternalSearch.isExternalSearchFocused()) {
-                    var externalSearchText = ExternalSearch.getExternalSearchText();
+                    ItemListMod.setSearchText(searchField.getValue());
+                } else if (ItemListMod.hasSearchFocus()) {
+                    var externalSearchText = ItemListMod.getSearchText();
                     if (!Objects.equals(externalSearchText, searchField.getValue())) {
                         searchField.setValue(externalSearchText);
                     }
@@ -435,11 +460,11 @@ public class MEStorageScreen<C extends MEStorageMenu>
             if (slot instanceof RepoSlot repoSlot) {
                 var entry = repoSlot.getEntry();
                 if (entry != null && PendingCraftingJobs.hasPendingJob(entry.getWhat())) {
-                    var frames = 192 / 16;
-                    var frame = (int) ((System.currentTimeMillis() / 100) % frames);
-
-                    Blitter.texture("block/molecular_assembler_lights.png", 16, 192)
-                            .src(2, 2 + frame * 16, 12, 12)
+                    var sprite = minecraft.getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
+                            .apply(AppEng.makeId("block/molecular_assembler_lights"));
+                    Blitter.sprite(sprite)
+                            .src(sprite.getX() + 2, sprite.getY() + 2, sprite.getWidth() - 4,
+                                    sprite.getHeight() - 4)
                             .dest(slot.x - 1, slot.y - 1, 18, 18)
                             .blit(poseStack, getBlitOffset());
                 }
@@ -454,15 +479,6 @@ public class MEStorageScreen<C extends MEStorageMenu>
             this.searchField.setValue("");
             setSearchText("");
             // Don't return immediately to also grab focus.
-        }
-
-        // handler for middle mouse button crafting in survival mode
-        if (Minecraft.getInstance().options.keyPickItem.matchesMouse(btn)) {
-            Slot slot = this.findSlot(xCoord, yCoord);
-            if (slot instanceof RepoSlot repoSlot && repoSlot.isCraftable()) {
-                handleGridInventoryEntryMouseClick(repoSlot.getEntry(), btn, ClickType.CLONE);
-                return true;
-            }
         }
 
         return super.mouseClicked(xCoord, yCoord, btn);
@@ -496,6 +512,21 @@ public class MEStorageScreen<C extends MEStorageMenu>
         }
 
         super.slotClicked(slot, slotIdx, mouseButton, clickType);
+    }
+
+    /**
+     * Handler for Pick Block autocrafting
+     */
+    @Override
+    protected boolean handlePickBlock(Slot slot) {
+        if (slot instanceof RepoSlot repoSlot && repoSlot.isCraftable()) {
+            // Placeholder button: just can't be 0/left or 1/right
+            var mouseButton = InputConstants.MOUSE_BUTTON_MIDDLE;
+            handleGridInventoryEntryMouseClick(repoSlot.getEntry(), mouseButton, ClickType.CLONE);
+            return true;
+        }
+
+        return super.handlePickBlock(slot);
     }
 
     @Override
@@ -668,7 +699,7 @@ public class MEStorageScreen<C extends MEStorageMenu>
 
         // Special case to support the Item API of visual tooltip components
         if (entry.getWhat() instanceof AEItemKey itemKey) {
-            var stack = itemKey.toStack();
+            var stack = itemKey.getReadOnlyStack();
             // By using the overload of the renderTooltip method that takes an ItemStack, we support the Forge tooltip
             // event system
             this.renderTooltip(poseStack, currentToolTip, stack.getTooltipImage(), x, y, stack);
@@ -683,10 +714,6 @@ public class MEStorageScreen<C extends MEStorageMenu>
             return true;
         }
 
-        if (shouldAutoFocus() && !this.searchField.isFocused() && isHovered()) {
-            this.setInitialFocus(this.searchField);
-        }
-
         return super.charTyped(character, modifiers);
     }
 
@@ -697,14 +724,14 @@ public class MEStorageScreen<C extends MEStorageMenu>
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int p_keyPressed_3_) {
-        Key input = InputConstants.getKey(keyCode, scanCode);
-        if (this.checkHotbarKeys(input)) {
-            return true;
-        }
-
         if (this.searchField.isFocused() && keyCode == GLFW.GLFW_KEY_ENTER) {
             this.searchField.setFocus(false);
             this.setFocused(null);
+            return true;
+        }
+
+        if (!this.searchField.isFocused() && isCloseHotkey(keyCode, scanCode)) {
+            this.getPlayer().closeContainer();
             return true;
         }
 
@@ -772,6 +799,10 @@ public class MEStorageScreen<C extends MEStorageMenu>
         this.repo.updateView();
     }
 
+    protected int getVisibleRows() {
+        return rows;
+    }
+
     private void toggleTerminalStyle(SettingToggleButton<appeng.api.config.TerminalStyle> btn, boolean backwards) {
         appeng.api.config.TerminalStyle next = btn.getNextValue(backwards);
         config.setTerminalStyle(next);
@@ -795,6 +826,19 @@ public class MEStorageScreen<C extends MEStorageMenu>
         storeState();
         new ArrayList<>(this.children()).forEach(this::removeWidget);
         this.init();
+    }
+
+    private boolean isCloseHotkey(int keyCode, int scanCode) {
+        var hotkeyId = getMenu().getHost().getCloseHotkey();
+        if (hotkeyId != null) {
+            var hotkey = Hotkeys.getHotkeyMapping(hotkeyId);
+            if (hotkey != null) {
+                return hotkey.mapping().matches(keyCode, scanCode);
+            } else {
+                LOG.warn("Terminal host returned unknown hotkey id: {}", hotkeyId);
+            }
+        }
+        return false;
     }
 
     /**

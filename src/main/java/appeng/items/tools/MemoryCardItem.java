@@ -56,6 +56,7 @@ import appeng.api.util.AEColor;
 import appeng.api.util.IConfigurableObject;
 import appeng.core.AELog;
 import appeng.core.localization.GuiText;
+import appeng.core.localization.InGameTooltip;
 import appeng.core.localization.PlayerMessages;
 import appeng.core.localization.Tooltips;
 import appeng.helpers.IConfigInvHost;
@@ -135,10 +136,10 @@ public class MemoryCardItem extends AEBaseItem implements IMemoryCard {
 
         if (player != null && !player.getCommandSenderWorld().isClientSide()) {
             if (imported.isEmpty()) {
-                player.sendSystemMessage(PlayerMessages.InvalidMachine.text());
+                player.displayClientMessage(PlayerMessages.InvalidMachine.text(), true);
             } else {
                 var restored = Tooltips.conjunction(imported.stream().map(SettingsCategory::getLabel).toList());
-                player.sendSystemMessage(PlayerMessages.InvalidMachinePartiallyRestored.text(restored));
+                player.displayClientMessage(PlayerMessages.InvalidMachinePartiallyRestored.text(restored), true);
             }
         }
     }
@@ -261,8 +262,8 @@ public class MemoryCardItem extends AEBaseItem implements IMemoryCard {
                 }
 
                 if (missingAmount > 0 && !player.level.isClientSide()) {
-                    player.sendSystemMessage(
-                            PlayerMessages.MissingUpgrades.text(entry.getKey().getDescription(), missingAmount));
+                    player.displayClientMessage(
+                            PlayerMessages.MissingUpgrades.text(entry.getKey().getDescription(), missingAmount), true);
                 }
             }
         }
@@ -285,11 +286,11 @@ public class MemoryCardItem extends AEBaseItem implements IMemoryCard {
             lines.add(Tooltips.of(Component.translatable(tooltipKey)));
         }
 
-        if (data.contains("freq")) {
-            final short freq = data.getShort("freq");
-            final String freqTooltip = ChatFormatting.BOLD + Platform.p2p().toHexString(freq);
+        if (data.contains("p2pFreq")) {
+            final short freq = data.getShort("p2pFreq");
+            var freqTooltip = Platform.p2p().toColoredHexString(freq).withStyle(ChatFormatting.BOLD);
 
-            lines.add(Tooltips.of(Component.translatable("gui.tooltips.ae2.P2PFrequency", freqTooltip)));
+            lines.add(Tooltips.of(Component.translatable(InGameTooltip.P2PFrequency.getTranslationKey(), freqTooltip)));
         }
     }
 
@@ -359,11 +360,11 @@ public class MemoryCardItem extends AEBaseItem implements IMemoryCard {
         }
 
         switch (msg) {
-            case SETTINGS_CLEARED -> player.sendSystemMessage(PlayerMessages.SettingCleared.text());
-            case INVALID_MACHINE -> player.sendSystemMessage(PlayerMessages.InvalidMachine.text());
-            case SETTINGS_LOADED -> player.sendSystemMessage(PlayerMessages.LoadedSettings.text());
-            case SETTINGS_SAVED -> player.sendSystemMessage(PlayerMessages.SavedSettings.text());
-            case SETTINGS_RESET -> player.sendSystemMessage(PlayerMessages.ResetSettings.text());
+            case SETTINGS_CLEARED -> player.displayClientMessage(PlayerMessages.SettingCleared.text(), true);
+            case INVALID_MACHINE -> player.displayClientMessage(PlayerMessages.InvalidMachine.text(), true);
+            case SETTINGS_LOADED -> player.displayClientMessage(PlayerMessages.LoadedSettings.text(), true);
+            case SETTINGS_SAVED -> player.displayClientMessage(PlayerMessages.SavedSettings.text(), true);
+            case SETTINGS_RESET -> player.displayClientMessage(PlayerMessages.ResetSettings.text(), true);
             default -> {
             }
         }

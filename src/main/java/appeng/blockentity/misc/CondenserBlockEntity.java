@@ -114,27 +114,27 @@ public class CondenserBlockEntity extends AEBaseInvBlockEntity implements IConfi
     private void fillOutput() {
         var requiredPower = this.getRequiredPower();
         var output = this.getOutput();
-        while (requiredPower <= this.getStoredPower() && !output.isEmpty() && requiredPower > 0) {
-            if (this.canAddOutput(output)) {
-                this.setStoredPower(this.getStoredPower() - requiredPower);
-                this.addOutput(output);
-            } else {
-                break;
-            }
+        if (requiredPower <= 0 || output.isEmpty()) {
+            return;
+        }
+
+        // Produce as many items as the stored power allows and the output slot can hold in one go
+        var power = this.getStoredPower();
+        var amount = (int) Math.min(power / requiredPower, output.getMaxStackSize());
+        if (amount <= 0) {
+            return;
+        }
+        output.setCount(amount);
+        amount -= this.outputSlot.insertItem(0, output, true).getCount();
+        if (amount > 0) {
+            this.setStoredPower(power - requiredPower * amount);
+            output.setCount(amount);
+            this.outputSlot.insertItem(0, output, false);
         }
     }
 
-    private boolean canAddOutput(ItemStack output) {
-        return this.outputSlot.insertItem(0, output, true).isEmpty();
-    }
-
-    /**
-     * make sure you validate with canAddOutput prior to this.
-     *
-     * @param output to be added output
-     */
-    private void addOutput(ItemStack output) {
-        this.outputSlot.insertItem(0, output, false);
+    boolean canAddOutput() {
+        return this.outputSlot.insertItem(0, getOutput(), true).isEmpty();
     }
 
     InternalInventory getOutputSlot() {
@@ -176,6 +176,11 @@ public class CondenserBlockEntity extends AEBaseInvBlockEntity implements IConfi
 
     private void setStoredPower(double storedPower) {
         this.storedPower = storedPower;
+        // Stored power is not observable from the outside, so only mark the chunk as unsaved instead of using
+        // setChanged(), which would also trigger neighbor updates.
+        if (this.level != null) {
+            this.level.blockEntityChanged(this.getBlockPos());
+        }
     }
 
     public InternalInventory getExternalInv() {
@@ -217,6 +222,11 @@ public class CondenserBlockEntity extends AEBaseInvBlockEntity implements IConfi
         }
 
         @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return canAddOutput();
+        }
+
+        @Override
         public void setItemDirect(int slotIndex, ItemStack stack) {
             if (!stack.isEmpty()) {
                 CondenserBlockEntity.this.addPower(stack.getCount());
@@ -225,6 +235,9 @@ public class CondenserBlockEntity extends AEBaseInvBlockEntity implements IConfi
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (!canAddOutput()) {
+                return stack;
+            }
             if (!simulate && !stack.isEmpty()) {
                 CondenserBlockEntity.this.addPower(stack.getCount());
             }

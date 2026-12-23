@@ -23,10 +23,13 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ThreadedLevelLightEngine;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -37,6 +40,8 @@ import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.ticks.LevelChunkTicks;
 import net.minecraft.world.ticks.ScheduledTick;
+
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 
 import appeng.api.ids.AETags;
 import appeng.api.movable.BlockEntityMoveStrategies;
@@ -63,6 +68,7 @@ public class CachedPlane {
     private final ServerLevel level;
     private final List<WorldCoord> updates = new ArrayList<>();
     private final BlockState matrixBlockState;
+    private final List<PoiMoveRecord> poiMoveRecords = new ArrayList<>();
 
     public CachedPlane(ServerLevel level, int minX, int minY, int minZ, int maxX,
             int maxY, int maxZ) {
@@ -127,20 +133,24 @@ public class CachedPlane {
 
                         var strategy = BlockEntityMoveStrategies.get(blockEntity);
                         var savedData = strategy.beginMove(blockEntity);
+                        var section = c.getSection(c.getSectionIndex(entry.getKey().getY()));
+
+                        // Coordinate within the section
+                        int sx = entry.getKey().getX() & (LevelChunkSection.SECTION_WIDTH - 1);
+                        int sy = entry.getKey().getY() & (LevelChunkSection.SECTION_HEIGHT - 1);
+                        int sz = entry.getKey().getZ() & (LevelChunkSection.SECTION_WIDTH - 1);
+                        var state = section.getBlockState(sx, sy, sz);
+
                         if (savedData != null) {
-                            this.blockEntities.add(new BlockEntityMoveRecord(strategy, blockEntity, savedData));
+                            this.blockEntities.add(
+                                    new BlockEntityMoveRecord(strategy, blockEntity, savedData, entry.getKey(), state));
+
+                            // Set the state to AIR now since that prevents it from being resurrected recursively
+                            section.setBlockState(sx, sy, sz, Blocks.AIR.defaultBlockState());
                             c.removeBlockEntity(entry.getKey());
                         } else {
-                            final BlockStorageData details = new BlockStorageData();
-                            Column column = this.myColumns[pos.getX() - minX][pos.getZ() - minZ];
-                            final int y = pos.getY();
-                            final LevelChunkSection[] storage = column.c.getSections();
-                            final LevelChunkSection extendedblockstorage = storage[y >> 4];
-
-                            details.state = extendedblockstorage.getBlockState(column.x, y & 15, column.z);
-
                             // don't skip air, just let the code replace it...
-                            if (details.state.isAir()) {
+                            if (state.isAir()) {
                                 level.removeBlock(pos, false);
                             } else {
                                 this.myColumns[pos.getX() - minX][pos.getZ() - minZ].setSkip(pos.getY());
@@ -157,8 +167,34 @@ public class CachedPlane {
                         this.ticks.add(entry);
                     }
                 });
+
+                // Find any Villager point of interests that are within this section, remove them and queue
+                // re-adding them to the destination locations
+                for (int cy = 0; cy < cy_size; ++cy) {
+                    var poiSection = level.getPoiManager()
+                            .getOrLoad(SectionPos.of(c.getPos(), minCY + cy).asLong())
+                            .orElse(null);
+                    if (poiSection == null) {
+                        continue;
+                    }
+                    var poiRecords = poiSection
+                            .getRecords(poiType -> true, PoiManager.Occupancy.ANY)
+                            .iterator();
+                    while (poiRecords.hasNext()) {
+                        var poiRecord = poiRecords.next();
+                        var pos = poiRecord.getPos();
+                        if (pos.getX() >= minX && pos.getX() <= maxX && pos.getY() >= minY && pos.getY() <= maxY
+                                && pos.getZ() >= minZ && pos.getZ() <= maxZ) {
+                            this.poiMoveRecords.add(new PoiMoveRecord(
+                                    poiRecord.getPos().offset(-x_offset, -y_offset, -z_offset),
+                                    poiRecord.getPoiType()));
+                            poiSection.remove(poiRecord.getPos());
+                        }
+                    }
+                }
             }
         }
+
     }
 
     void swap(CachedPlane dst) {
@@ -228,6 +264,14 @@ public class CachedPlane {
                 addTick(movedPos, entry);
             }
 
+            for (var record : this.poiMoveRecords) {
+                dst.addPoi(record);
+            }
+
+            for (var record : dst.poiMoveRecords) {
+                addPoi(record);
+            }
+
             startTime = System.nanoTime();
             this.updateChunks();
             dst.updateChunks();
@@ -252,19 +296,33 @@ public class CachedPlane {
 
     private void addBlockEntity(int x, int y, int z, BlockEntityMoveRecord moveRecord) {
         try {
+            var originalPos = moveRecord.pos();
+
             var c = this.myColumns[x][z];
             if (!c.doNotSkip(y + this.y_offset)) {
                 AELog.warn(
                         "Block entity %s was queued to be moved from %s, but it's position then skipped during the move.",
-                        moveRecord.blockEntity(), moveRecord.blockEntity().getBlockPos());
+                        moveRecord.blockEntity(), originalPos);
                 return;
             }
+
+            var newPosition = new BlockPos(x + this.x_offset, y + this.y_offset, z + this.z_offset);
+
+            // Restore original block state to the section directly. The chunk would create the BE and notify neighbors.
+            var chunk = this.level.getChunk(newPosition);
+            var section = chunk.getSection(chunk.getSectionIndex(newPosition.getY()));
+            section.setBlockState(
+                    newPosition.getX() & (LevelChunkSection.SECTION_WIDTH - 1),
+                    newPosition.getY() & (LevelChunkSection.SECTION_HEIGHT - 1),
+                    newPosition.getZ() & (LevelChunkSection.SECTION_WIDTH - 1),
+                    moveRecord.state);
 
             var strategy = moveRecord.strategy();
             boolean success;
             try {
-                success = strategy.completeMove(moveRecord.blockEntity(), moveRecord.savedData(), this.level,
-                        new BlockPos(x + this.x_offset, y + this.y_offset, z + this.z_offset));
+                success = strategy.completeMove(moveRecord.blockEntity(), moveRecord.state(), moveRecord.savedData(),
+                        this.level,
+                        newPosition);
             } catch (Throwable e) {
                 AELog.warn(e);
                 success = false;
@@ -278,8 +336,13 @@ public class CachedPlane {
         }
     }
 
+    private void addPoi(PoiMoveRecord record) {
+        level.getPoiManager().add(record.relativePos.offset(this.x_offset, this.y_offset, this.z_offset),
+                record.poiType);
+    }
+
     private void attemptRecovery(int x, int y, int z, BlockEntityMoveRecord moveRecord, Column c) {
-        var pos = new BlockPos(x, y, z);
+        var pos = new BlockPos(x + this.x_offset, y + this.y_offset, z + this.z_offset);
         var type = moveRecord.blockEntity().getType();
         AELog.debug("Trying to recover BE %s @ %s", BlockEntityType.getKey(type), pos);
 
@@ -290,7 +353,7 @@ public class CachedPlane {
             // We need to restore the block state too before re-setting the entity
             this.level.setBlock(pos, blockState, 3);
             c.c.addAndRegisterBlockEntity(recoveredEntity);
-            this.level.sendBlockUpdated(pos, this.level.getBlockState(pos), this.level.getBlockState(pos), z);
+            this.level.sendBlockUpdated(pos, this.level.getBlockState(pos), this.level.getBlockState(pos), 3);
         } else {
             AELog.warn("Failed to recover BE %s @ %s", BlockEntityType.getKey(type), pos);
         }
@@ -347,6 +410,7 @@ public class CachedPlane {
 
         private final LevelChunk c;
         private List<Integer> skipThese = null;
+        private Int2ObjectMap<BlockState> savedBlockStates = null;
 
         public Column(LevelChunk chunk, int x, int z) {
             this.x = x;
@@ -375,10 +439,16 @@ public class CachedPlane {
         }
     }
 
-    private static record BlockEntityMoveRecord(
+    private record BlockEntityMoveRecord(
             IBlockEntityMoveStrategy strategy,
             BlockEntity blockEntity,
-            CompoundTag savedData) {
+            CompoundTag savedData,
+            BlockPos pos,
+            BlockState state) {
     }
 
+    private record PoiMoveRecord(
+            BlockPos relativePos,
+            Holder<PoiType> poiType) {
+    }
 }

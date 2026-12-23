@@ -35,6 +35,7 @@ public class MEInventoryHandler extends DelegatingMEInventory {
     private boolean filterAvailableContents;
     private boolean allowExtraction = true;
     private boolean allowInsertion = true;
+    private boolean voidOverflow;
 
     private boolean gettingAvailableContent = false;
 
@@ -71,13 +72,18 @@ public class MEInventoryHandler extends DelegatingMEInventory {
         this.filterAvailableContents = filterAvailableContents;
     }
 
+    public void setVoidOverflow(boolean voidOverflow) {
+        this.voidOverflow = voidOverflow;
+    }
+
     @Override
     public long insert(AEKey what, long amount, Actionable mode, IActionSource source) {
         if (!this.allowInsertion || !passesBlackOrWhitelist(what)) {
             return 0;
         }
 
-        return super.insert(what, amount, mode, source);
+        final var inserted = super.insert(what, amount, mode, source);
+        return this.voidOverflow ? amount : inserted;
     }
 
     @Override
@@ -113,6 +119,32 @@ public class MEInventoryHandler extends DelegatingMEInventory {
                         out.add(entry.getKey(), entry.getLongValue());
                     }
                 }
+            }
+        } finally {
+            this.gettingAvailableContent = false;
+        }
+    }
+
+    @Override
+    public int getEstimatedStackCount() {
+        if (this.gettingAvailableContent) {
+            // Prevent recursion in case the internal inventory somehow calls this when the available items are queried.
+            // This is handled by the NetworkInventoryHandler when the initial query is coming from the network.
+            // However, this function might be called from the storage bus code directly,
+            // so we have to do this check manually.
+            return 0;
+        }
+
+        this.gettingAvailableContent = true;
+        try {
+            if (!this.filterAvailableContents) {
+                return super.getEstimatedStackCount();
+            } else {
+                if (!this.allowExtraction) {
+                    return 0;
+                }
+
+                return super.getEstimatedStackCount();
             }
         } finally {
             this.gettingAvailableContent = false;

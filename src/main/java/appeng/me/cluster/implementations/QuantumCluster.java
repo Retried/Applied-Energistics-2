@@ -62,7 +62,7 @@ public class QuantumCluster implements IAECluster, IActionHost {
 
     @SubscribeEvent
     public void onUnload(final LevelEvent.Unload e) {
-        if (this.center.getLevel() == e.getLevel()) {
+        if (this.center != null && this.center.getLevel() == e.getLevel()) {
             this.setUpdateStatus(false);
             this.destroy();
         }
@@ -172,7 +172,7 @@ public class QuantumCluster implements IAECluster, IActionHost {
             return false;
         }
 
-        return this.center.isPowered() && this.hasQES();
+        return this.hasQES();
     }
 
     private IGridNode getNode() {

@@ -19,12 +19,11 @@
 buildscript {
     repositories {
         maven { url = 'https://maven.minecraftforge.net' }
-        maven { url = 'https://repo.spongepowered.org/maven' }
         mavenCentral()
     }
     dependencies {
         classpath group: 'net.minecraftforge.gradle', name: 'ForgeGradle', version: '5.1.+', changing: true
-        classpath 'org.spongepowered:mixingradle:0.7-SNAPSHOT'
+        classpath 'org.spongepowered:mixingradle:0.7.38'
     }
 }
 
@@ -52,7 +51,7 @@ repositories {
     mavenLocal()
     mavenCentral()
     maven {
-        url "https://maven.shedaniel.me/"
+        url "https://maven.architectury.dev/"
         content {
             includeGroup "me.shedaniel"
             includeGroup "me.shedaniel.cloth"
@@ -60,10 +59,10 @@ repositories {
         }
     }
     maven {
-        url "https://maven.bai.lol"
+        name "Modrinth"
+        url "https://api.modrinth.com/maven"
         content {
-            includeGroup "mcp.mobius.waila"
-            includeGroup "lol.bai"
+            includeGroup "maven.modrinth"
         }
     }
     maven { // modmaven, maven proxy
@@ -77,12 +76,11 @@ repositories {
         }
     }
     maven {
-        url "https://www.cursemaven.com"
+        url "https://cursemaven.com"
         content {
             includeGroup "curse.maven"
         }
     }
-    maven { url = 'https://repo.spongepowered.org/maven' }
     maven {
         url "https://maven.parchmentmc.net/"
         content {
@@ -118,6 +116,7 @@ dependencies {
     // compile against provided APIs
     compileOnly fg.deobf("mezz.jei:jei-${jei_minecraft_version}-common-api:${jei_version}")
     compileOnly fg.deobf("mezz.jei:jei-${jei_minecraft_version}-forge-api:${jei_version}")
+    compileOnly fg.deobf("maven.modrinth:emi:${emi_version}")
 
     // Always depend on the REI API to compile
     if (project.runtime_itemlist_mod == "jei") {
@@ -145,11 +144,11 @@ dependencies {
         runtimeOnly fg.deobf("extra-mods:$artifactId:$version")
     }
 
-    compileOnly fg.deobf("mcp.mobius.waila:wthit-api:forge-${project.wthit_version}")
+    compileOnly fg.deobf("maven.modrinth:wthit:forge-${project.wthit_version}")
 
     if (project.runtime_tooltip_mod == "wthit") {
-        runtimeOnly fg.deobf("mcp.mobius.waila:wthit:forge-${project.wthit_version}")
-        runtimeOnly fg.deobf("lol.bai:badpackets:forge-0.1.2")
+        runtimeOnly fg.deobf("maven.modrinth:wthit:forge-${project.wthit_version}")
+        runtimeOnly fg.deobf("maven.modrinth:badpackets:forge-0.2.0")
     }
 
     if (project.runtime_tooltip_mod == "jade") {
@@ -176,7 +175,7 @@ dependencies {
     testImplementation("org.mockito:mockito-inline:4.0.0")
 
     // Annotation Processors
-    annotationProcessor 'org.spongepowered:mixin:0.8.4:processor'
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 archivesBaseName = artifact_basename
 
@@ -193,7 +192,7 @@ allprojects {
         mavenLocal()
         mavenCentral()
         maven {
-            url "https://maven.shedaniel.me/"
+            url "https://maven.architectury.dev/"
             content {
                 includeGroup "me.shedaniel"
                 includeGroup "me.shedaniel.cloth"
@@ -201,10 +200,10 @@ allprojects {
             }
         }
         maven {
-            url "https://maven.bai.lol"
+            name "Modrinth"
+            url "https://api.modrinth.com/maven"
             content {
-                includeGroup "mcp.mobius.waila"
-                includeGroup "lol.bai"
+                includeGroup "maven.modrinth"
             }
         }
         maven {
@@ -231,7 +230,7 @@ allprojects {
 
         maven {
             name 'cursemaven'
-            url "https://www.cursemaven.com"
+            url "https://cursemaven.com"
             content {
                 includeGroup "curse.maven"
             }
@@ -358,10 +357,11 @@ minecraft {
             args '--mod', 'ae2', '--all', '--output', file('src/generated/resources/'), "--existing", file("src/main/resources")
         }
         // Use to run the tests
-        gametest {
-            parent server
+        gameTestServer {
             with commonRunProperties
             workingDirectory "build/gametest"
+            // Don't kill the Gradle daemon and report the test result through the exit code instead
+            forceExit false
         }
     }
 }
@@ -376,6 +376,7 @@ mixin {
 // Artifacts
 processResources {
     exclude '.cache'
+    inputs.property 'version', version
 
     filesMatching("META-INF/mods.toml") {
         expand 'minecraft_version': project.minecraft_version_range, 'forge_version': project.forge_version_range,

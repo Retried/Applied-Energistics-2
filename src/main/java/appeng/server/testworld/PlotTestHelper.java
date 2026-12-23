@@ -2,6 +2,7 @@ package appeng.server.testworld;
 
 import java.util.Objects;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import net.minecraft.core.BlockPos;
@@ -16,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 import appeng.api.config.Actionable;
 import appeng.api.networking.GridHelper;
 import appeng.api.networking.IGrid;
-import appeng.api.networking.IInWorldGridNodeHost;
+import appeng.api.networking.IGridNode;
 import appeng.api.parts.IPartHost;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
@@ -78,27 +79,37 @@ public class PlotTestHelper extends GameTestHelper {
         return partClass.cast(part);
     }
 
-    /**
-     * Find all grids in the area and return the biggest one.
-     */
-    public IGrid getGrid(BlockPos pos) {
+    @NotNull
+    public IGridNode getGridNode(BlockPos pos) {
         checkAllInitialized();
 
         var be = getBlockEntity(pos);
         if (be instanceof IGridConnectedBlockEntity gridConnectedBlockEntity) {
-            return gridConnectedBlockEntity.getMainNode().getGrid();
+            var node = gridConnectedBlockEntity.getMainNode().getNode();
+            check(node != null, "no node", pos);
+            return node;
         }
 
-        IInWorldGridNodeHost nodeHost = GridHelper.getNodeHost(getLevel(), this.absolutePos(pos));
+        var nodeHost = GridHelper.getNodeHost(getLevel(), this.absolutePos(pos));
         if (nodeHost != null) {
             for (var side : Direction.values()) {
                 var node = nodeHost.getGridNode(side);
                 if (node != null) {
-                    return node.getGrid();
+                    return node;
                 }
             }
         }
-        throw new GameTestAssertException("No grid @ " + pos);
+        fail("no node", pos);
+        return null;
+    }
+
+    /**
+     * Find some grid at the given position.
+     */
+    @NotNull
+    public IGrid getGrid(BlockPos pos) {
+        var node = getGridNode(pos);
+        return node.getGrid();
     }
 
     /**
@@ -161,7 +172,13 @@ public class PlotTestHelper extends GameTestHelper {
 
     public void check(boolean test, String errorMessage) throws GameTestAssertException {
         if (!test) {
-            throw new GameTestAssertException(errorMessage);
+            fail(errorMessage);
+        }
+    }
+
+    public void check(boolean test, String errorMessage, BlockPos pos) throws GameTestAssertException {
+        if (!test) {
+            fail(errorMessage, pos);
         }
     }
 

@@ -71,7 +71,11 @@ public interface PlotBuilder {
     }
 
     default CableBuilder denseCable(BlockPos pos) {
-        return cable(posToBb(pos), AEParts.SMART_DENSE_CABLE.item(AEColor.TRANSPARENT));
+        return denseCable(posToBb(pos));
+    }
+
+    default CableBuilder denseCable(String bb) {
+        return cable(bb, AEParts.SMART_DENSE_CABLE.item(AEColor.TRANSPARENT));
     }
 
     default void part(String bb, Direction side, ItemDefinition<? extends PartItem<?>> part) {
@@ -95,6 +99,17 @@ public interface PlotBuilder {
             Consumer<T> partCustomizer) {
         addBuildAction(new PlacePart(bb(bb), part.asItem(), side));
         addBuildAction(new PartCustomizer<>(bb(bb), side, part, partCustomizer));
+    }
+
+    /**
+     * Places a part using an item stack that can be customized, i.e. to add enchantments. The stack's tag is imported
+     * into the part like when placing the item in the world.
+     */
+    default void partItem(String bb,
+            Direction side,
+            ItemDefinition<? extends PartItem<?>> part,
+            Consumer<ItemStack> stackCustomizer) {
+        addBuildAction(new PlacePart(bb(bb), part.asItem(), side, stackCustomizer));
     }
 
     default <T extends IPart> void facade(String bb,

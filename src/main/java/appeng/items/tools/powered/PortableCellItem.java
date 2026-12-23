@@ -48,11 +48,18 @@ public class PortableCellItem extends AbstractPortableCell implements IBasicCell
 
     private final StorageTier tier;
     private final AEKeyType keyType;
+    private final int totalTypes;
 
     public PortableCellItem(AEKeyType keyType, MenuType<?> menuType, StorageTier tier, Properties props) {
+        this(keyType, 63 - tier.index() * 9, menuType, tier, props);
+    }
+
+    public PortableCellItem(AEKeyType keyType, int totalTypes, MenuType<?> menuType, StorageTier tier,
+            Properties props) {
         super(menuType, props);
         this.tier = tier;
         this.keyType = keyType;
+        this.totalTypes = totalTypes;
     }
 
     @Override
@@ -90,7 +97,7 @@ public class PortableCellItem extends AbstractPortableCell implements IBasicCell
 
     @Override
     public int getTotalTypes(ItemStack cellItem) {
-        return 63 - this.tier.index() * 9;
+        return this.totalTypes;
     }
 
     @Override

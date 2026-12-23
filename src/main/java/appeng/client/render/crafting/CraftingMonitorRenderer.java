@@ -59,7 +59,7 @@ public class CraftingMonitorRenderer implements BlockEntityRenderer<CraftingMoni
                     poseStack,
                     buffers,
                     jobProgress.what(),
-                    jobProgress.amount(),
+                    jobProgress.amount(), false,
                     0.3f,
                     -0.18f,
                     te.getColor().contrastTextColor);

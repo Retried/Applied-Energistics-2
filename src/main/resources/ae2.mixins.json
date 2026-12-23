@@ -8,11 +8,13 @@
   "mixins": [
     "spatial.MinecraftServerMixin",
     "feature.LevelLightEngineMixin",
+    "AnvilMenuMixin",
     "EarlyStartupMixin",
     "EnchantmentHelperMixin",
     "ItemEntityMixin",
     "tests.StructureUtilsMixin",
-    "StructureTemplateMixin"
+    "StructureTemplateMixin",
+    "UnbreakingMixin"
   ],
   "client": [
     "unlitquad.ModelBakeryMixin",

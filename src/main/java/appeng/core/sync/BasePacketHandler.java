@@ -49,7 +49,9 @@ import appeng.core.sync.packets.MockExplosionPacket;
 import appeng.core.sync.packets.MouseWheelPacket;
 import appeng.core.sync.packets.NetworkStatusPacket;
 import appeng.core.sync.packets.PartLeftClickPacket;
+import appeng.core.sync.packets.PartPlacementOppositePacket;
 import appeng.core.sync.packets.PatternAccessTerminalPacket;
+import appeng.core.sync.packets.QuickMovePatternPacket;
 import appeng.core.sync.packets.SwapSlotsPacket;
 import appeng.core.sync.packets.SwitchGuisPacket;
 
@@ -110,7 +112,11 @@ public class BasePacketHandler {
 
         HOTKEY(HotkeyPacket.class, HotkeyPacket::new),
 
-        CRAFTING_JOB_STATUS(CraftingJobStatusPacket.class, CraftingJobStatusPacket::new);
+        CRAFTING_JOB_STATUS(CraftingJobStatusPacket.class, CraftingJobStatusPacket::new),
+
+        PART_PLACEMENT_OPPOSITE(PartPlacementOppositePacket.class, PartPlacementOppositePacket::new),
+
+        QUICK_MOVE_PATTERN(QuickMovePatternPacket.class, QuickMovePatternPacket::new);
 
         private final Function<FriendlyByteBuf, BasePacket> factory;
 

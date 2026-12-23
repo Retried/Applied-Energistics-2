@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
 
 import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
@@ -164,6 +165,10 @@ public final class ConventionTags {
     private static TagKey<Biome> biomeTag(String name) {
         return TagKey.create(Registry.BIOME_REGISTRY, new ResourceLocation(name));
     }
+
+    // For Growth Accelerator
+    public static final TagKey<Block> CROPS = BlockTags.CROPS;
+    public static final TagKey<Block> SAPLINGS = BlockTags.SAPLINGS;
 
     private static TagKey<Block> blockTag(String name) {
         return TagKey.create(Registry.BLOCK_REGISTRY, new ResourceLocation(name));

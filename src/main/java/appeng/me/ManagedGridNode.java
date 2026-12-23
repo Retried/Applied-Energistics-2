@@ -34,6 +34,7 @@ import com.google.common.collect.MutableClassToInstanceMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -189,6 +190,11 @@ public class ManagedGridNode implements IManagedGridNode {
     public void saveToNBT(CompoundTag tag) {
         if (this.node != null) {
             this.node.saveToNBT(this.tagName, tag);
+        } else if (this.initData != null && this.initData.data != null
+                && this.initData.data.contains(this.tagName, Tag.TAG_COMPOUND)) {
+            // The node is only created on the first tick, but the host may be saved before that happens.
+            // Preserve the data that was read earlier, otherwise it would be lost.
+            tag.put(this.tagName, this.initData.data.getCompound(this.tagName).copy());
         }
     }
 

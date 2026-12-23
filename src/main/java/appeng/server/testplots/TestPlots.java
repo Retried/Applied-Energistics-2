@@ -60,6 +60,7 @@ import appeng.blockentity.misc.InterfaceBlockEntity;
 import appeng.blockentity.storage.DriveBlockEntity;
 import appeng.blockentity.storage.SkyStoneTankBlockEntity;
 import appeng.core.AELog;
+import appeng.core.AppEng;
 import appeng.core.definitions.AEBlocks;
 import appeng.core.definitions.AEItems;
 import appeng.core.definitions.AEParts;
@@ -85,10 +86,18 @@ public final class TestPlots {
         PLOT_CLASSES.addAll(List.of(
                 TestPlots.class,
                 AutoCraftingTestPlots.class,
+                CraftingTerminalTestPlots.class,
+                InscriberTestPlots.class,
                 P2PTestPlots.class,
                 MemoryCardTestPlots.class,
                 PatternProviderLockModePlots.class,
-                SpatialTestPlots.class));
+                PatternProviderPlots.class,
+                SpatialTestPlots.class,
+                QnbTestPlots.class,
+                SubnetPlots.class,
+                ChannelTests.class,
+                AnnihilationPlaneTests.class,
+                IOPortTestPlots.class));
     }
 
     private TestPlots() {
@@ -110,13 +119,13 @@ public final class TestPlots {
 
                 for (var method : clazz.getMethods()) {
                     var annotation = method.getAnnotation(TestPlot.class);
-                    if (annotation == null) {
+                    var generatorAnnotation = method.getAnnotation(TestPlotGenerator.class);
+                    if (annotation == null && generatorAnnotation == null) {
                         continue;
                     }
-
-                    var id = new ResourceLocation(annotation.value());
-                    if (plots.containsKey(id)) {
-                        throw new IllegalArgumentException("Duplicate plot ID " + id);
+                    if (annotation != null && generatorAnnotation != null) {
+                        throw new IllegalStateException("Cannot annotate method " + method + " with both "
+                                + "@TestPlot and @TestPlotGenerator");
                     }
 
                     if (!Modifier.isPublic(method.getModifiers())) {
@@ -128,18 +137,39 @@ public final class TestPlots {
                     if (!void.class.equals(method.getReturnType())) {
                         throw new IllegalStateException("Method " + method + " must return void");
                     }
-                    if (!Arrays.asList(method.getParameterTypes()).equals(List.of(PlotBuilder.class))) {
-                        throw new IllegalStateException(
-                                "Method " + method + " must take a single PlotBuilder argument");
-                    }
 
-                    plots.put(id, builder -> {
-                        try {
-                            method.invoke(null, builder);
-                        } catch (IllegalAccessException | InvocationTargetException e) {
-                            throw new RuntimeException(e);
+                    if (annotation != null) {
+                        if (!Arrays.asList(method.getParameterTypes()).equals(List.of(PlotBuilder.class))) {
+                            throw new IllegalStateException(
+                                    "Method " + method + " must take a single PlotBuilder argument");
                         }
-                    });
+
+                        var id = AppEng.makeId(annotation.value());
+                        plots.put(id, builder -> {
+                            try {
+                                method.invoke(null, builder);
+                            } catch (InvocationTargetException e) {
+                                throw new RuntimeException("Failed building " + id, e.getCause());
+                            } catch (IllegalAccessException e) {
+                                throw new RuntimeException("Failed to access " + method, e);
+                            }
+                        });
+                    } else if (generatorAnnotation != null) {
+                        if (!Arrays.asList(method.getParameterTypes()).equals(List.of(TestPlotCollection.class))) {
+                            throw new IllegalStateException(
+                                    "Method " + method + " must take a single TestPlotCollection argument");
+                        }
+
+                        var tpc = new TestPlotCollection(plots);
+
+                        try {
+                            method.invoke(null, tpc);
+                        } catch (InvocationTargetException e) {
+                            throw new RuntimeException("Failed building " + method, e.getCause());
+                        } catch (IllegalAccessException e) {
+                            throw new RuntimeException("Failed to access " + method, e);
+                        }
+                    }
                 }
             }
         } catch (Exception e) {
@@ -547,8 +577,9 @@ public final class TestPlots {
         ((MatterCannonItem) cannon.getItem()).injectAEPower(cannon, Double.MAX_VALUE, Actionable.MODULATE);
         var cannonInv = BasicCellInventory.createInventory(cannon, null);
         for (var item : ammo) {
+            var key = AEItemKey.of(item);
             cannonInv.insert(
-                    AEItemKey.of(item), item.getMaxStackSize(), Actionable.MODULATE, new BaseActionSource());
+                    key, key.getMaxStackSize(), Actionable.MODULATE, new BaseActionSource());
         }
         return cannon;
     }
@@ -991,6 +1022,46 @@ public final class TestPlots {
                         "Expected 64 sticks total, but found: " + stickCount);
             });
         });
+    }
+
+    /**
+     * Tests that the priority checks for interface -> interface restocking don't apply when the source interface is on
+     * another network. Regression test for https://github.com/AppliedEnergistics/Applied-Energistics-2/issues/6847.
+     */
+    @TestPlot("interface_to_interface_different_networks")
+    public static void interfaceToInterfaceDifferentNetworks(PlotBuilder plot) {
+        var o = BlockPos.ZERO;
+        plot.cable(o)
+                .part(Direction.NORTH, AEParts.STORAGE_BUS);
+        plot.blockEntity(o.north(), AEBlocks.INTERFACE, iface -> {
+            // Need something in the config to not expose the full network...
+            iface.getConfig().setStack(0, GenericStack.fromItemStack(new ItemStack(Items.APPLE)));
+            iface.getStorage().setStack(0, GenericStack.fromItemStack(new ItemStack(Items.APPLE, 64)));
+        });
+        plot.block(o.north().north(), AEBlocks.CREATIVE_ENERGY_CELL);
+        plot.block(o.east(), AEBlocks.CREATIVE_ENERGY_CELL);
+        plot.blockEntity(o.south(), AEBlocks.INTERFACE, iface -> {
+            iface.getConfig().setStack(0, GenericStack.fromItemStack(new ItemStack(Items.APPLE)));
+        });
+
+        plot.test(helper -> helper.startSequence()
+                // Test interface restock
+                .thenWaitUntil(() -> {
+                    var iface = (InterfaceBlockEntity) helper.getBlockEntity(o.south());
+                    var apples = iface.getStorage().getStack(0);
+                    helper.check(apples != null && apples.amount() == 1, "Expected 1 apple", o.south());
+                })
+                // Test interface pushing items away to subnet
+                .thenExecute(() -> {
+                    var iface = (InterfaceBlockEntity) helper.getBlockEntity(o.south());
+                    iface.getStorage().setStack(1, GenericStack.fromItemStack(new ItemStack(Items.DIAMOND)));
+                })
+                .thenWaitUntil(() -> {
+                    var iface = (InterfaceBlockEntity) helper.getBlockEntity(o.north());
+                    var diamonds = iface.getStorage().getStack(1);
+                    helper.check(diamonds != null && diamonds.amount() == 1, "Expected 1 diamond", o.north());
+                })
+                .thenSucceed());
     }
 
 }

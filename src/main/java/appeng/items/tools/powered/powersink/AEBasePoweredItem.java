@@ -87,9 +87,14 @@ public abstract class AEBasePoweredItem extends AEBaseItem implements IAEItemPow
     }
 
     @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged || !oldStack.sameItem(newStack);
+    }
+
+    @Override
     public int getBarWidth(ItemStack stack) {
         double filled = getAECurrentPower(stack) / getAEMaxPower(stack);
-        return Mth.clamp((int) (filled * 13), 0, 13);
+        return Mth.clamp((int) Math.round(filled * 13), 0, 13);
     }
 
     @Override
@@ -162,18 +167,14 @@ public abstract class AEBasePoweredItem extends AEBaseItem implements IAEItemPow
      */
     protected final void setAEMaxPowerMultiplier(ItemStack stack, int multiplier) {
         multiplier = Mth.clamp(multiplier, 1, 100);
-        if (multiplier == 1) {
-            resetAEMaxPower(stack);
-        } else {
-            setAEMaxPower(stack, multiplier * powerCapacity.getAsDouble());
-        }
+        setAEMaxPower(stack, multiplier * powerCapacity.getAsDouble());
     }
 
     /**
      * Clears any custom maximum power from the given stack.
      */
     protected final void resetAEMaxPower(ItemStack stack) {
-        stack.removeTagKey(MAX_POWER_NBT_KEY);
+        setAEMaxPower(stack, powerCapacity.getAsDouble());
     }
 
     @Override

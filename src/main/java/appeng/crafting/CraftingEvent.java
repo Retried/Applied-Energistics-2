@@ -43,7 +43,7 @@ public class CraftingEvent {
             ItemStack craftedItem,
             Container container) {
         var serverLevel = (ServerLevel) level;
-        var fakePlayer = Platform.getPlayer(serverLevel);
+        var fakePlayer = Platform.getFakePlayer(serverLevel, null);
         MinecraftForge.EVENT_BUS.post(new PlayerEvent.ItemCraftedEvent(fakePlayer, craftedItem, container));
     }
 

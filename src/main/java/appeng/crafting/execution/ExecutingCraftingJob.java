@@ -47,6 +47,7 @@ public class ExecutingCraftingJob {
     private static final String NBT_TIME_TRACKER = "timeTracker";
     private static final String NBT_REMAINING_AMOUNT = "remainingAmount";
     private static final String NBT_TASKS = "tasks";
+    private static final String NBT_SUSPENDED = "suspended";
     private static final String NBT_CRAFTING_PROGRESS = "#craftingProgress";
 
     final CraftingLink link;
@@ -57,6 +58,7 @@ public class ExecutingCraftingJob {
     long remainingAmount;
     @Nullable
     Integer playerId;
+    boolean suspended;
 
     @FunctionalInterface
     interface CraftingDifferenceListener {
@@ -70,20 +72,21 @@ public class ExecutingCraftingJob {
         this.waitingFor = new ListCraftingInventory(postCraftingDifference::onCraftingDifference);
 
         // Fill waiting for and tasks
-        long totalPending = 0;
+        this.timeTracker = new ElapsedTimeTracker();
         for (var entry : plan.emittedItems()) {
             waitingFor.insert(entry.getKey(), entry.getLongValue(), Actionable.MODULATE);
-            totalPending += entry.getLongValue();
+            timeTracker.addMaxItems(entry.getLongValue(), entry.getKey().getType());
         }
         for (var entry : plan.patternTimes().entrySet()) {
             tasks.computeIfAbsent(entry.getKey(), p -> new TaskProgress()).value += entry.getValue();
             for (var output : entry.getKey().getOutputs()) {
-                totalPending += output.amount() * entry.getValue();
+                var amount = output.amount() * entry.getValue() * output.what().getAmountPerUnit();
+                timeTracker.addMaxItems(amount, output.what().getType());
             }
         }
-        this.timeTracker = new ElapsedTimeTracker(totalPending);
         this.link = link;
         this.playerId = playerId;
+        this.suspended = false;
     }
 
     ExecutingCraftingJob(CompoundTag data, CraftingDifferenceListener postCraftingDifference, CraftingCpuLogic cpu) {
@@ -120,6 +123,8 @@ public class ExecutingCraftingJob {
                 this.tasks.put(details, tp);
             }
         }
+
+        this.suspended = data.getBoolean(NBT_SUSPENDED);
     }
 
     CompoundTag writeToNBT() {
@@ -147,6 +152,7 @@ public class ExecutingCraftingJob {
             data.putInt(NBT_PLAYER_ID, this.playerId);
         }
 
+        data.putBoolean(NBT_SUSPENDED, suspended);
         return data;
     }
 

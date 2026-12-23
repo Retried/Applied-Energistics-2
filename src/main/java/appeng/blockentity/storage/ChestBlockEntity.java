@@ -68,6 +68,7 @@ import appeng.api.storage.ITerminalHost;
 import appeng.api.storage.MEStorage;
 import appeng.api.storage.StorageCells;
 import appeng.api.storage.StorageHelper;
+import appeng.api.storage.SupplierStorage;
 import appeng.api.storage.cells.CellState;
 import appeng.api.storage.cells.ICellHandler;
 import appeng.api.storage.cells.StorageCell;
@@ -119,6 +120,7 @@ public class ChestBlockEntity extends AENetworkPowerBlockEntity
     // synchronizing the entire
     // cell's inventory when a chest comes into view.
     private Item cellItem = Items.AIR;
+    private SupplierStorage supplierStorage;
     private double idlePowerUsage;
 
     public ChestBlockEntity(BlockEntityType<?> blockEntityType, BlockPos pos, BlockState blockState) {
@@ -148,10 +150,10 @@ public class ChestBlockEntity extends AENetworkPowerBlockEntity
     }
 
     @Override
-    protected void PowerEvent(PowerEventType x) {
-        if (x == PowerEventType.REQUEST_POWER) {
+    protected void emitPowerStateEvent(PowerEventType x) {
+        if (x == PowerEventType.RECEIVE_POWER) {
             this.getMainNode().ifPresent(
-                    grid -> grid.postEvent(new GridPowerStorageStateChanged(this, PowerEventType.REQUEST_POWER)));
+                    grid -> grid.postEvent(new GridPowerStorageStateChanged(this, PowerEventType.RECEIVE_POWER)));
         } else {
             this.recalculateDisplay();
         }
@@ -186,6 +188,7 @@ public class ChestBlockEntity extends AENetworkPowerBlockEntity
             this.cellHandler = null;
             this.accessor = null;
             this.fluidHandler = null;
+            this.supplierStorage = null;
 
             var is = this.getCell();
             if (!is.isEmpty()) {
@@ -200,6 +203,10 @@ public class ChestBlockEntity extends AENetworkPowerBlockEntity
 
                     if (this.cellHandler != null) {
                         this.fluidHandler = new FluidHandler();
+                        // Return a supplier here so that if the cell is removed *between menu ticks*
+                        // items can no longer be inserted or removed. On the next normal tick
+                        // the menu will then close.
+                        this.supplierStorage = new SupplierStorage(() -> this.cellHandler);
                     }
                 }
             }
@@ -211,7 +218,7 @@ public class ChestBlockEntity extends AENetworkPowerBlockEntity
             return null;
         }
 
-        return new ChestMonitorHandler(cellInventory, cellInventory);
+        return new ChestMonitorHandler(cellInventory);
     }
 
     @Override
@@ -244,6 +251,23 @@ public class ChestBlockEntity extends AENetworkPowerBlockEntity
         }
         ItemStack cell = getCell();
         return cell.isEmpty() ? null : cell.getItem();
+    }
+
+    @Override
+    public @Nullable MEStorage getCellInventory(int slot) {
+        if (slot == 0 && this.cellHandler != null) {
+            return this.cellHandler;
+        }
+        return null;
+    }
+
+    @Nullable
+    @Override
+    public StorageCell getOriginalCellInventory(int slot) {
+        if (slot == 0 && this.cellHandler != null) {
+            return this.cellHandler.cellInventory;
+        }
+        return null;
     }
 
     @Override
@@ -376,8 +400,8 @@ public class ChestBlockEntity extends AENetworkPowerBlockEntity
     public MEStorage getInventory() {
         this.updateHandler();
 
-        if (this.cellHandler != null) {
-            return this.cellHandler;
+        if (this.supplierStorage != null) {
+            return this.supplierStorage;
         }
         return null;
     }
@@ -391,6 +415,7 @@ public class ChestBlockEntity extends AENetworkPowerBlockEntity
     public void onChangeInventory(InternalInventory inv, int slot) {
         if (inv == this.cellInventory) {
             this.cellHandler = null;
+            this.supplierStorage = null;
             this.isCached = false; // recalculate the storage cell.
 
             IStorageProvider.requestUpdate(getMainNode());
@@ -459,6 +484,7 @@ public class ChestBlockEntity extends AENetworkPowerBlockEntity
     public void setPriority(int newValue) {
         this.priority = newValue;
         this.cellHandler = null;
+        this.supplierStorage = null;
         this.isCached = false; // recalculate the storage cell.
 
         IStorageProvider.requestUpdate(getMainNode());
@@ -523,8 +549,8 @@ public class ChestBlockEntity extends AENetworkPowerBlockEntity
     private class ChestMonitorHandler extends DelegatingMEInventory {
         private final StorageCell cellInventory;
 
-        public ChestMonitorHandler(MEStorage inventory, StorageCell cellInventory) {
-            super(inventory);
+        public ChestMonitorHandler(StorageCell cellInventory) {
+            super(cellInventory);
             this.cellInventory = cellInventory;
         }
 

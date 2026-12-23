@@ -20,7 +20,6 @@ package appeng.me;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -28,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 import javax.annotation.Nonnegative;
 import javax.annotation.Nullable;
@@ -36,6 +36,9 @@ import com.google.common.base.Preconditions;
 import com.google.common.collect.ClassToInstanceMap;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.MutableClassToInstanceMap;
+import com.mojang.logging.LogUtils;
+
+import org.slf4j.Logger;
 
 import net.minecraft.CrashReportCategory;
 import net.minecraft.core.Direction;
@@ -46,6 +49,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
+import appeng.api.features.IPlayerRegistry;
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.IGrid;
 import appeng.api.networking.IGridConnection;
@@ -59,11 +63,13 @@ import appeng.api.networking.pathing.ChannelMode;
 import appeng.api.parts.IPart;
 import appeng.api.stacks.AEItemKey;
 import appeng.api.util.AEColor;
+import appeng.blockentity.networking.ControllerBlockEntity;
 import appeng.core.AELog;
 import appeng.core.worlddata.IGridStorageSaveData;
 import appeng.me.pathfinding.IPathItem;
 
 public class GridNode implements IGridNode, IPathItem {
+    private static final Logger LOGGER = LogUtils.getLogger();
     private final ServerLevel level;
     /**
      * This is the logical host of the node, which could be any object. In many cases this will be a block entity or
@@ -92,9 +98,33 @@ public class GridNode implements IGridNode, IPathItem {
     private GridStorage myStorage = null;
     private Grid myGrid;
     private Object visitorIterationNumber = null;
-    // connection criteria
-    private int usedChannels = 0;
+    /**
+     * Will be modified during pathing and should not be exposed outside of that purpose.
+     */
+    int usedChannels = 0;
+    /**
+     * Finalized version of {@link #usedChannels} once pathing is done.
+     */
     private int lastUsedChannels = 0;
+    /**
+     * The nearest ancestor of this node which restricts the number of maximum available channels for its subtree. It is
+     * {@code null} if the next node is a controller.
+     * <p>
+     * Used to quickly walk the path to the controller when checking channel assignability, based on the observation
+     * that the max channel count increases as we get to the controller, and that we only need to check the highest node
+     * of each max channel count.
+     * <p>
+     * For example, on the following path:
+     * {@code controller - dense cable 1 - dense cable 2 - dense cable 3 - cable 1 - cable 2 - cable 3 - device}, we
+     * need to check that {@code dense cable 1} can accept the additional channel. If this is true then dense cables
+     * {@code 2} and {@code 3} can always accept it. Same for regular cables, so it is enough to check that
+     * {@code dense cable 1} and {@code cable 1} can accept it, massively speeding up the assignment for large trees.
+     */
+    @Nullable
+    private GridNode highestSimilarAncestor = null;
+    private int subtreeMaxChannels;
+    private boolean subtreeAllowsCompressedChannels;
+
     private final EnumSet<GridFlags> flags;
     protected final EnumSet<Direction> exposedOnSides = EnumSet.noneOf(Direction.class);
     private ClassToInstanceMap<IGridNodeService> services;
@@ -113,10 +143,6 @@ public class GridNode implements IGridNode, IPathItem {
 
     Grid getMyGrid() {
         return this.myGrid;
-    }
-
-    public int usedChannels() {
-        return this.lastUsedChannels;
     }
 
     @FunctionalInterface
@@ -144,8 +170,6 @@ public class GridNode implements IGridNode, IPathItem {
         if (gridConnection.isInWorld()) {
             callListener(IGridNodeListener::onInWorldConnectionChanged);
         }
-
-        connections.sort(new ConnectionComparator(this));
     }
 
     void removeConnection(IGridConnection gridConnection) {
@@ -493,6 +517,15 @@ public class GridNode implements IGridNode, IPathItem {
         return this.owningPlayerId;
     }
 
+    @Override
+    public UUID getOwningPlayerProfileId() {
+        if (owningPlayerId == -1) {
+            return null;
+        }
+        IPlayerRegistry mapping = IPlayerRegistry.getMapping(level);
+        return mapping != null ? mapping.getProfileId(owningPlayerId) : null;
+    }
+
     protected void findInWorldConnections() {
     }
 
@@ -546,17 +579,52 @@ public class GridNode implements IGridNode, IPathItem {
     }
 
     @Override
+    public void setAdHocChannels(int channels) {
+        this.usedChannels = channels;
+    }
+
+    @Override
     public IPathItem getControllerRoute() {
-        if (this.connections.isEmpty() || this.hasFlag(GridFlags.CANNOT_CARRY)) {
-            return null;
+        if (this.connections.isEmpty()) {
+            throw new IllegalStateException(
+                    "Node %s has no connections, cannot have a controller route!".formatted(this));
         }
 
         return this.connections.get(0);
     }
 
+    public @Nullable GridNode getHighestSimilarAncestor() {
+        return highestSimilarAncestor;
+    }
+
+    public boolean getSubtreeAllowsCompressedChannels() {
+        return subtreeAllowsCompressedChannels;
+    }
+
     @Override
     public void setControllerRoute(IPathItem fast) {
         this.usedChannels = 0;
+
+        var nodeParent = (GridNode) fast.getControllerRoute();
+        if (nodeParent.getOwner() instanceof ControllerBlockEntity) {
+            this.highestSimilarAncestor = null;
+            this.subtreeMaxChannels = getMaxChannels();
+            this.subtreeAllowsCompressedChannels = !hasFlag(GridFlags.CANNOT_CARRY_COMPRESSED);
+        } else {
+            if (nodeParent.highestSimilarAncestor == null) {
+                // Parent is connected to a controller, it is the bottleneck.
+                this.highestSimilarAncestor = nodeParent;
+            } else if (nodeParent.subtreeMaxChannels == nodeParent.highestSimilarAncestor.subtreeMaxChannels) {
+                // Parent is not restricting the number of channels, go as high as possible.
+                this.highestSimilarAncestor = nodeParent.highestSimilarAncestor;
+            } else {
+                // Parent is restricting the number of channels, link to it directly.
+                this.highestSimilarAncestor = nodeParent;
+            }
+            this.subtreeMaxChannels = Math.min(nodeParent.subtreeMaxChannels, getMaxChannels());
+            this.subtreeAllowsCompressedChannels = nodeParent.subtreeAllowsCompressedChannels
+                    && !hasFlag(GridFlags.CANNOT_CARRY_COMPRESSED);
+        }
 
         GridConnection connection = (GridConnection) fast;
 
@@ -568,13 +636,8 @@ public class GridNode implements IGridNode, IPathItem {
     }
 
     @Override
-    public boolean canSupportMoreChannels() {
-        return this.getUsedChannels() < this.getMaxChannels();
-    }
-
-    @Override
     public int getUsedChannels() {
-        return this.usedChannels;
+        return this.lastUsedChannels;
     }
 
     @Override
@@ -600,18 +663,39 @@ public class GridNode implements IGridNode, IPathItem {
         return ImmutableList.copyOf(this.connections);
     }
 
-    @Override
+    public int propagateChannelsUpwards(boolean consumesChannel) {
+        this.usedChannels = 0;
+        for (var connection : connections) {
+            if (connection.getControllerRoute() == this) {
+                this.usedChannels += connection.usedChannels;
+            }
+        }
+        if (consumesChannel) {
+            this.usedChannels++;
+        }
+
+        if (this.usedChannels > getMaxChannels()) {
+            LOGGER.error(
+                    "Internal channel assignment error. Grid node {} has {} channels passing through it but it only supports up to {}. Please open an issue on the AE2 repository.",
+                    this, this.usedChannels, getMaxChannels());
+        }
+
+        return this.usedChannels;
+    }
+
     public void incrementChannelCount(int usedChannels) {
         this.usedChannels += usedChannels;
     }
 
     @Override
     public void finalizeChannels() {
+        this.highestSimilarAncestor = null;
+
         if (hasFlag(GridFlags.CANNOT_CARRY)) {
             return;
         }
 
-        if (this.lastUsedChannels != this.getUsedChannels()) {
+        if (this.lastUsedChannels != this.usedChannels) {
             this.lastUsedChannels = this.usedChannels;
 
             if (this.getInternalGrid() != null) {
@@ -634,22 +718,6 @@ public class GridNode implements IGridNode, IPathItem {
 
     public void setPreviousDraw(double previousDraw) {
         this.previousDraw = previousDraw;
-    }
-
-    private static class ConnectionComparator implements Comparator<IGridConnection> {
-        private final IGridNode gn;
-
-        public ConnectionComparator(IGridNode gn) {
-            this.gn = gn;
-        }
-
-        @Override
-        public int compare(IGridConnection o1, IGridConnection o2) {
-            final boolean preferredA = o1.getOtherSide(this.gn).hasFlag(GridFlags.PREFERRED);
-            final boolean preferredB = o2.getOtherSide(this.gn).hasFlag(GridFlags.PREFERRED);
-
-            return preferredA == preferredB ? 0 : preferredA ? -1 : 1;
-        }
     }
 
     @Nullable

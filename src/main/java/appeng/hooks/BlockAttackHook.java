@@ -99,6 +99,10 @@ public final class BlockAttackHook {
                 // Do not perform the default action (of spawning break particles and breaking the block)
                 return true;
             }
+        } else if (p.facade != null && p.facade.onClicked(player, localPos)) {
+            NetworkHandler.instance().sendToServer(new PartLeftClickPacket(hitResult, false));
+            // Do not perform the default action (of spawning break particles and breaking the block)
+            return true;
         }
 
         return false;

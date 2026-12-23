@@ -55,6 +55,7 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
     private final CraftingStatusTableRenderer table;
 
     private final Button cancel;
+    private final Button suspend;
 
     private final Scrollbar scrollbar;
 
@@ -70,6 +71,7 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
         this.scrollbar = widgets.addScrollBar("scrollbar");
 
         this.cancel = this.widgets.addButton("cancel", GuiText.Cancel.text(), menu::cancelCrafting);
+        this.suspend = this.widgets.addButton("suspend", GuiText.Suspend.text(), menu::toggleScheduling);
 
         this.schedulingModeButton = new ServerSettingToggleButton<>(Settings.CPU_SELECTION_MODE,
                 CpuSelectionMode.ANY);
@@ -90,8 +92,9 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
             final long elapsedTime = status.getElapsedTime();
             final double remainingItems = status.getRemainingItemCount();
             final double startItems = status.getStartItemCount();
-            final long eta = (long) (elapsedTime / Math.max(1d, startItems - remainingItems)
-                    * remainingItems);
+            final double completedItems = startItems - remainingItems;
+            // No estimate is possible until some progress has been made
+            final long eta = completedItems > 0 ? (long) (elapsedTime / completedItems * remainingItems) : 0;
 
             if (eta > 0 && !getVisualEntries().isEmpty()) {
                 final long etaInMilliseconds = TimeUnit.MILLISECONDS.convert(eta, TimeUnit.NANOSECONDS);
@@ -107,7 +110,7 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
         setTextContent(TEXT_ID_DIALOG_TITLE, title);
 
         final int size = this.status != null ? this.status.getEntries().size() : 0;
-        scrollbar.setRange(0, CraftingStatusTableRenderer.getScrollableRows(size), 1);
+        scrollbar.setRange(0, this.table.getScrollableRows(size), 1);
 
         this.schedulingModeButton.set(this.menu.getSchedulingMode());
     }
@@ -119,6 +122,7 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
     @Override
     public void render(PoseStack poseStack, int mouseX, int mouseY, float btn) {
         this.cancel.active = !getVisualEntries().isEmpty();
+        this.suspend.active = this.cancel.active;
 
         super.render(poseStack, mouseX, mouseY, btn);
     }
@@ -176,12 +180,15 @@ public class CraftingCPUScreen<T extends CraftingCPUMenu> extends AEBaseScreen<T
         }
 
         List<CraftingStatusEntry> sortedEntries = new ArrayList<>(entries.values());
+        Collections.sort(sortedEntries);
         this.status = new CraftingStatus(
                 true,
                 status.getElapsedTime(),
                 status.getRemainingItemCount(),
                 status.getStartItemCount(),
-                sortedEntries);
+                sortedEntries,
+                status.isSuspended());
+        this.suspend.setMessage(status.isSuspended() ? GuiText.Resume.text() : GuiText.Suspend.text());
     }
 
 }

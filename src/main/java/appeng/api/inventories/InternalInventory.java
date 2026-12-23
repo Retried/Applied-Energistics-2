@@ -403,4 +403,14 @@ public interface InternalInventory extends Iterable<ItemStack>, ItemTransfer {
     @ApiStatus.Internal
     default void sendChangeNotification(int slot) {
     }
+
+    /**
+     * Clears all slots of this inventory.
+     */
+    default void clear() {
+        for (int i = 0; i < size(); i++) {
+            setItemDirect(i, ItemStack.EMPTY);
+        }
+    }
+
 }

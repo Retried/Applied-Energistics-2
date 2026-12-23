@@ -9,6 +9,7 @@ item_ids:
   - ae2:energy_cell
   - ae2:dense_energy_cell
   - ae2:vibration_chamber
+  - ae2:crystal_resonance_generator
   - ae2:quartz_fiber
 ---
 
@@ -58,6 +59,16 @@ are used to add additional power storage to an already existing [ME Network](../
 to provide power without needing to generate it.
 
 They can only be spawned in **Creative Mode**.
+
+### Crystal Resonance Generator
+
+This device generates a small amount of energy for your ME network without the need for fuel. Because of the crystal
+vibrations it generates, only one can be used in each network. These vibrations even pass
+through <ItemLink id="quartz_fiber" />.
+
+It generates 20 AE/t, unless this has been changed in the configuration.
+
+<RecipeFor id="crystal_resonance_generator" />
 
 ### Vibration Chamber
 

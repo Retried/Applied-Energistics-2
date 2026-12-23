@@ -1,11 +1,15 @@
 package appeng.hooks;
 
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.Event;
 
 import appeng.api.util.DimensionalBlockPos;
 import appeng.blockentity.AEBaseBlockEntity;
@@ -18,10 +22,20 @@ import appeng.util.Platform;
  */
 public final class WrenchHook {
 
+    private static final ThreadLocal<Boolean> IS_DISASSEMBLING = new ThreadLocal<>();
+
     private WrenchHook() {
     }
 
+    public static boolean isDisassembling() {
+        return Boolean.TRUE.equals(IS_DISASSEMBLING.get());
+    }
+
     public static void onPlayerUseBlockEvent(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getUseBlock() == Event.Result.DENY) {
+            // See https://github.com/AppliedEnergistics/Applied-Energistics-2/issues/6900
+            return;
+        }
         var result = onPlayerUseBlock(event.getEntity(), event.getLevel(), event.getHand(), event.getHitVec());
         if (result != InteractionResult.PASS) {
             event.setCanceled(true);
@@ -42,17 +56,26 @@ public final class WrenchHook {
         var itemStack = player.getItemInHand(hand);
 
         if (InteractionUtil.isInAlternateUseMode(player) && InteractionUtil.canWrenchDisassemble(itemStack)) {
-
             var be = level.getBlockEntity(hitResult.getBlockPos());
             if (be instanceof AEBaseBlockEntity baseBlockEntity) {
-                if (!Platform.hasPermissions(new DimensionalBlockPos(level, hitResult.getBlockPos()), player)) {
-                    return InteractionResult.FAIL;
-                }
+                IS_DISASSEMBLING.set(true);
+                try {
+                    if (!Platform.hasPermissions(new DimensionalBlockPos(level, hitResult.getBlockPos()), player)) {
+                        return InteractionResult.FAIL;
+                    }
 
-                return baseBlockEntity.disassembleWithWrench(
-                        player,
-                        level,
-                        hitResult);
+                    var result = baseBlockEntity.disassembleWithWrench(
+                            player,
+                            level,
+                            hitResult);
+                    if (result.consumesAction()) {
+                        SoundEvent soundType = SoundEvents.ITEM_FRAME_REMOVE_ITEM;
+                        level.playSound(player, hitResult.getBlockPos(), soundType, SoundSource.BLOCKS, 0.7F, 1.0F);
+                    }
+                    return result;
+                } finally {
+                    IS_DISASSEMBLING.remove();
+                }
             }
         } else if (!InteractionUtil.isInAlternateUseMode(player) && InteractionUtil.canWrenchRotate(itemStack)) {
             var be = level.getBlockEntity(hitResult.getBlockPos());

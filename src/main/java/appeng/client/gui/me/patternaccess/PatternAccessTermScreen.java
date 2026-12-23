@@ -23,6 +23,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -35,6 +37,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.locale.Language;
@@ -52,6 +55,7 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import appeng.api.config.Settings;
 import appeng.api.config.ShowPatternProviders;
 import appeng.api.config.TerminalStyle;
+import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
 import appeng.api.stacks.AEItemKey;
 import appeng.client.gui.AEBaseScreen;
@@ -68,6 +72,7 @@ import appeng.core.AEConfig;
 import appeng.core.localization.GuiText;
 import appeng.core.sync.network.NetworkHandler;
 import appeng.core.sync.packets.InventoryActionPacket;
+import appeng.core.sync.packets.QuickMovePatternPacket;
 import appeng.helpers.InventoryAction;
 import appeng.menu.implementations.PatternAccessTermMenu;
 
@@ -162,8 +167,8 @@ public class PatternAccessTermScreen<C extends PatternAccessTermMenu> extends AE
 
     @Override
     public void init() {
-        this.visibleRows = config.getTerminalStyle().getRows(
-                (this.height - GUI_HEADER_HEIGHT - GUI_FOOTER_HEIGHT - GUI_TOP_AND_BOTTOM_PADDING) / ROW_HEIGHT);
+        this.visibleRows = Math.max(2, config.getTerminalStyle().getRows(
+                (this.height - GUI_HEADER_HEIGHT - GUI_FOOTER_HEIGHT - GUI_TOP_AND_BOTTOM_PADDING) / ROW_HEIGHT));
         // Render inventory in correct place.
         this.imageHeight = GUI_HEADER_HEIGHT + GUI_FOOTER_HEIGHT + this.visibleRows * ROW_HEIGHT;
 
@@ -183,6 +188,7 @@ public class PatternAccessTermScreen<C extends PatternAccessTermMenu> extends AE
         this.menu.slots.removeIf(slot -> slot instanceof PatternSlot);
 
         int textColor = style.getColor(PaletteColor.DEFAULT_TEXT_COLOR).toARGB();
+        var level = Minecraft.getInstance().level;
 
         final int scrollLevel = scrollbar.getCurrentScroll();
         int i = 0;
@@ -199,6 +205,18 @@ public class PatternAccessTermScreen<C extends PatternAccessTermMenu> extends AE
                                 col * SLOT_SIZE + GUI_PADDING_X,
                                 (i + 1) * SLOT_SIZE);
                         this.menu.slots.add(slot);
+
+                        // Indicate invalid patterns
+                        var pattern = container.getInventory().getStackInSlot(slotsRow.offset + col);
+                        if (!pattern.isEmpty() && PatternDetailsHelper.decodePattern(pattern, level, false) == null) {
+                            fill(
+                                    poseStack,
+                                    slot.x,
+                                    slot.y,
+                                    slot.x + 16,
+                                    slot.y + 16,
+                                    0x7fff0000);
+                        }
                     }
                 } else if (row instanceof GroupHeaderRow headerRow) {
                     var group = headerRow.group;
@@ -206,7 +224,7 @@ public class PatternAccessTermScreen<C extends PatternAccessTermMenu> extends AE
                         var renderContext = new SimpleRenderContext(LytRect.empty(), poseStack,
                                 LightDarkMode.LIGHT_MODE);
                         renderContext.renderItem(
-                                group.icon().toStack(),
+                                group.icon().getReadOnlyStack(),
                                 GUI_PADDING_X + PATTERN_PROVIDER_NAME_MARGIN_X,
                                 GUI_PADDING_Y + GUI_HEADER_HEIGHT + i * ROW_HEIGHT,
                                 8,
@@ -309,6 +327,21 @@ public class PatternAccessTermScreen<C extends PatternAccessTermMenu> extends AE
                 NetworkHandler.instance().sendToServer(p);
             }
 
+            return;
+        }
+
+        if (clickType == ClickType.QUICK_MOVE && slot != null && menu.isPlayerSideSlot(slot)
+                && PatternDetailsHelper.isEncodedPattern(slot.getItem())) {
+            Set<Long> visiblePatternContainers = new LinkedHashSet<>();
+            for (var row : this.rows) {
+                if (row instanceof SlotsRow slotsRow) {
+                    visiblePatternContainers.add(slotsRow.container.getServerId());
+                }
+            }
+
+            var packet = new QuickMovePatternPacket(
+                    menu.containerId, slot.index, List.copyOf(visiblePatternContainers));
+            NetworkHandler.instance().sendToServer(packet);
             return;
         }
 
@@ -582,6 +615,10 @@ public class PatternAccessTermScreen<C extends PatternAccessTermMenu> extends AE
      */
     private void blit(PoseStack poseStack, int offsetX, int offsetY, Rect2i srcRect) {
         blit(poseStack, offsetX, offsetY, srcRect.getX(), srcRect.getY(), srcRect.getWidth(), srcRect.getHeight());
+    }
+
+    protected int getVisibleRows() {
+        return visibleRows;
     }
 
     sealed interface Row {

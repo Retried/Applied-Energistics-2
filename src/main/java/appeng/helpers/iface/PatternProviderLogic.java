@@ -71,6 +71,7 @@ import appeng.core.localization.GuiText;
 import appeng.core.localization.PlayerMessages;
 import appeng.core.settings.TickRates;
 import appeng.helpers.ICustomNameObject;
+import appeng.helpers.InterfaceLogicHost;
 import appeng.me.helpers.MachineSource;
 import appeng.util.ConfigManager;
 import appeng.util.inv.AppEngInternalInventory;
@@ -161,7 +162,7 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
         this.configManager.writeToNBT(tag);
         this.patternInventory.writeToNBT(tag, NBT_MEMORY_CARD_PATTERNS);
         tag.putInt(NBT_PRIORITY, this.priority);
-        if (unlockEvent == UnlockCraftingEvent.PULSE) {
+        if (unlockEvent == UnlockCraftingEvent.REDSTONE_POWER) {
             tag.putByte(NBT_UNLOCK_EVENT, (byte) 1);
         } else if (unlockEvent == UnlockCraftingEvent.RESULT) {
             if (unlockStack != null) {
@@ -170,6 +171,8 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
             } else {
                 LOGGER.error("Saving pattern provider {}, locked waiting for stack, but stack is null!", host);
             }
+        } else if (unlockEvent == UnlockCraftingEvent.REDSTONE_PULSE) {
+            tag.putByte(NBT_UNLOCK_EVENT, (byte) 3);
         }
 
         ListTag sendListTag = new ListTag();
@@ -192,8 +195,9 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
         var unlockEventType = tag.getByte(NBT_UNLOCK_EVENT);
         this.unlockEvent = switch (unlockEventType) {
             case 0 -> null;
-            case 1 -> UnlockCraftingEvent.PULSE;
+            case 1 -> UnlockCraftingEvent.REDSTONE_POWER;
             case 2 -> UnlockCraftingEvent.RESULT;
+            case 3 -> UnlockCraftingEvent.REDSTONE_PULSE;
             default -> {
                 LOGGER.error("Unknown unlock event type {} in NBT for pattern provider: {}", unlockEventType, tag);
                 yield null;
@@ -328,11 +332,18 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
             possibleTargets.add(new PushTarget(direction, adapter));
         }
 
+        // If no dedicated crafting machine could be found, and the pattern does not support
+        // generic external inventories, stop here.
+        if (!patternDetails.supportsPushInputsToExternalInventory()) {
+            return false;
+        }
+
         // Rearrange for round-robin
         rearrangeRoundRobin(possibleTargets);
 
         // Push to other kinds of blocks
-        for (var target : possibleTargets) {
+        for (int i = 0; i < possibleTargets.size(); ++i) {
+            var target = possibleTargets.get(i);
             var direction = target.direction();
             var adapter = target.target();
 
@@ -341,20 +352,16 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
             }
 
             if (this.adapterAcceptsAll(adapter, inputHolder)) {
-                for (var inputList : inputHolder) {
-                    for (var input : inputList) {
-                        var what = input.getKey();
-                        long amount = input.getLongValue();
-                        var inserted = adapter.insert(what, amount, Actionable.MODULATE);
-                        if (inserted < amount) {
-                            this.addToSendList(what, amount - inserted);
-                        }
+                patternDetails.pushInputsToExternalInventory(inputHolder, (what, amount) -> {
+                    var inserted = adapter.insert(what, amount, Actionable.MODULATE);
+                    if (inserted < amount) {
+                        this.addToSendList(what, amount - inserted);
                     }
-                }
+                });
                 onPushPatternSuccess(patternDetails);
                 this.sendDirection = direction;
                 this.sendStacksOut();
-                ++roundRobinIndex;
+                roundRobinIndex += i + 1;
                 return true;
             }
         }
@@ -376,7 +383,14 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
         var lockMode = configManager.getSetting(Settings.LOCK_CRAFTING_MODE);
         switch (lockMode) {
             case LOCK_UNTIL_PULSE -> {
-                unlockEvent = UnlockCraftingEvent.PULSE;
+                if (getRedstoneState()) {
+                    // Already have signal, wait for no signal before switching to REDSTONE_POWER
+                    unlockEvent = UnlockCraftingEvent.REDSTONE_PULSE;
+                } else {
+                    // No signal, wait for signal
+                    unlockEvent = UnlockCraftingEvent.REDSTONE_POWER;
+                }
+                redstoneState = YesNo.UNDECIDED; // Check redstone state again next update
                 saveChanges();
             }
             case LOCK_UNTIL_RESULT -> {
@@ -402,7 +416,7 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
         } else if (unlockEvent != null) {
             // Crafting locked by waiting for unlock event
             switch (unlockEvent) {
-                case PULSE -> {
+                case REDSTONE_POWER, REDSTONE_PULSE -> {
                     return LockCraftingMode.LOCK_UNTIL_PULSE;
                 }
                 case RESULT -> {
@@ -424,12 +438,14 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
     private Set<Direction> getActiveSides() {
         var sides = host.getTargets();
 
-        // Skip sides with grid connections to other pattern providers
+        // Skip sides with grid connections to other pattern providers and to interfaces connected to the same network
         var node = mainNode.getNode();
         if (node != null) {
             for (var entry : node.getInWorldConnections().entrySet()) {
                 var otherNode = entry.getValue().getOtherSide(node);
-                if (otherNode.getOwner() instanceof PatternProviderLogicHost) {
+                if (otherNode.getOwner() instanceof PatternProviderLogicHost
+                        || (otherNode.getOwner() instanceof InterfaceLogicHost
+                                && otherNode.getGrid().equals(mainNode.getGrid()))) {
                     sides.remove(entry.getKey());
                 }
             }
@@ -712,11 +728,19 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
             return groups.iterator().next();
         }
 
+        // If nothing is adjacent, just use itself
+        var icon = this.host.getTerminalIcon();
         List<Component> tooltip = List.of();
         // If there are multiple groups, show that in the tooltip
         if (groups.size() > 1) {
             tooltip = new ArrayList<>();
             tooltip.add(GuiText.AdjacentToDifferentMachines.text().withStyle(ChatFormatting.BOLD));
+            // If all groups share the same icon use that
+            var sharedIcon = groups.iterator().next().icon();
+            if (sharedIcon != null && groups.stream()
+                    .allMatch(group -> group.icon() != null && group.icon().getId().equals(sharedIcon.getId()))) {
+                icon = sharedIcon;
+            }
             for (var group : groups) {
                 tooltip.add(group.name());
                 for (var line : group.tooltip()) {
@@ -725,11 +749,9 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
             }
         }
 
-        // If nothing is adjacent, just use itself
-        var hostIcon = this.host.getTerminalIcon();
         return new PatternContainerGroup(
-                hostIcon,
-                hostIcon.getDisplayName(),
+                icon,
+                icon.getDisplayName(),
                 tooltip);
     }
 
@@ -749,8 +771,12 @@ public class PatternProviderLogic implements InternalInventoryHost, ICraftingPro
 
     public void updateRedstoneState() {
         // If we're waiting for a pulse, update immediately
-        if (unlockEvent == UnlockCraftingEvent.PULSE && getRedstoneState()) {
+        if (unlockEvent == UnlockCraftingEvent.REDSTONE_POWER && getRedstoneState()) {
             unlockEvent = null; // Unlocked!
+            saveChanges();
+        } else if (unlockEvent == UnlockCraftingEvent.REDSTONE_PULSE && !getRedstoneState()) {
+            unlockEvent = UnlockCraftingEvent.REDSTONE_POWER; // Wait for re-power
+            redstoneState = YesNo.UNDECIDED; // Need to re-check signal on next update
             saveChanges();
         } else {
             // Otherwise, just reset back to undecided

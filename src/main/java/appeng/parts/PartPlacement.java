@@ -1,6 +1,12 @@
 package appeng.parts;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 import javax.annotation.Nullable;
+
+import com.google.common.collect.MapMaker;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -11,16 +17,37 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import appeng.api.parts.IPart;
 import appeng.api.parts.IPartItem;
 import appeng.api.parts.PartHelper;
 import appeng.core.AELog;
 import appeng.core.definitions.AEBlocks;
+import appeng.parts.networking.CablePart;
 import appeng.util.Platform;
 import appeng.util.SettingsFrom;
 
 public class PartPlacement {
+    /**
+     * Players that are currently holding the key to place parts on the opposite side. The keys are weak and compared by
+     * identity, which means client- and server-side players are tracked separately, and that players are forgotten once
+     * they log out.
+     */
+    private static final Map<Player, Boolean> PLACING_ON_OPPOSITE_SIDE = new MapMaker().weakKeys().makeMap();
+
+    public static void setPlacingOnOppositeSide(Player player, boolean oppositeSide) {
+        if (oppositeSide) {
+            PLACING_ON_OPPOSITE_SIDE.put(player, true);
+        } else {
+            PLACING_ON_OPPOSITE_SIDE.remove(player);
+        }
+    }
+
+    public static boolean isPlacingOnOppositeSide(Player player) {
+        return PLACING_ON_OPPOSITE_SIDE.containsKey(player);
+    }
 
     public static InteractionResult place(UseOnContext context) {
 
@@ -35,7 +62,7 @@ public class PartPlacement {
         }
 
         // Determine where the part would be placed
-        var placement = getPartPlacement(player, level, partStack, pos, side);
+        var placement = getPartPlacement(player, level, partStack, pos, side, context.getClickLocation());
         if (placement == null) {
             return InteractionResult.FAIL;
         }
@@ -121,7 +148,18 @@ public class PartPlacement {
             Level level,
             ItemStack partStack,
             BlockPos pos,
-            Direction side) {
+            Direction side,
+            Vec3 clickLocation) {
+
+        // If a cable segment was clicked, try replacing that cable segment by the part
+        var replaceCablePlacement = tryReplaceCableSegment(level, partStack, pos, clickLocation);
+        if (replaceCablePlacement != null) {
+            side = replaceCablePlacement;
+        }
+
+        if (player != null && isPlacingOnOppositeSide(player)) {
+            side = side.getOpposite();
+        }
 
         if (canPlacePartOnBlock(player, level, partStack, pos, side)) {
             return new Placement(pos, side);
@@ -137,6 +175,43 @@ public class PartPlacement {
 
         // Can't place the part
         return null;
+    }
+
+    @Nullable
+    private static Direction tryReplaceCableSegment(Level level, ItemStack partStack, BlockPos pos,
+            Vec3 clickLocation) {
+        // Check if there exists a host with a cable in its center
+        var host = PartHelper.getPartHost(level, pos);
+        if (host == null) {
+            return null;
+        }
+        var cable = host.getPart(null);
+        if (!(cable instanceof CablePart cablePart)) {
+            return null;
+        }
+
+        // Find hit side
+        Direction hitSide = null;
+
+        var localClickLocation = clickLocation.subtract(pos.getX(), pos.getY(), pos.getZ());
+        sideLoop: for (var side : Direction.values()) {
+            List<AABB> boxes = new ArrayList<>();
+            var bch = new BusCollisionHelper(boxes, null, true);
+            cablePart.getBoxes(bch, boxSide -> boxSide == side);
+
+            for (var box : boxes) {
+                if (box.inflate(0.02).contains(localClickLocation)) {
+                    hitSide = side;
+                    break sideLoop;
+                }
+            }
+        }
+
+        if (hitSide != null && host.canAddPart(partStack, hitSide)) {
+            return hitSide;
+        } else {
+            return null;
+        }
     }
 
     /**

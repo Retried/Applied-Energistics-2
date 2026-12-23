@@ -22,8 +22,6 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.Iterator;
 
-import com.google.common.collect.Iterators;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -32,6 +30,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.model.data.ModelData;
@@ -147,7 +146,7 @@ public class CraftingBlockEntity extends AENetworkBlockEntity
                 // Not using flag 2 here (only send to clients, prevent block update) will cause
                 // infinite loops
                 // In case there is an inconsistency in the crafting clusters.
-                this.level.setBlock(this.worldPosition, newState, 2);
+                this.level.setBlock(this.worldPosition, newState, Block.UPDATE_CLIENTS);
             }
         }
 
@@ -218,7 +217,7 @@ public class CraftingBlockEntity extends AENetworkBlockEntity
 
     public void breakCluster() {
         if (this.cluster != null) {
-            this.cluster.cancel();
+            this.cluster.cancelJob();
             var inv = this.cluster.craftingLogic.getInventory();
 
             // Drop stacks
@@ -328,7 +327,18 @@ public class CraftingBlockEntity extends AENetworkBlockEntity
         if (this.getCluster() == null) {
             return new ChainedIterator<>();
         }
-        return Iterators.transform(this.getCluster().getBlockEntities(), CraftingBlockEntity::getGridNode);
+        var nodes = new ArrayList<IGridNode>();
+        var it = this.getCluster().getBlockEntities();
+        while (it.hasNext()) {
+            var node = it.next().getGridNode();
+            if (node != null) {
+                // We might have built the multiblock before all nodes have been initialized.
+                // As a quick fix just ignore null nodes, which matches previous pathing behavior.
+                // See https://github.com/AppliedEnergistics/Applied-Energistics-2/issues/8295
+                nodes.add(node);
+            }
+        }
+        return nodes.iterator();
     }
 
     @Override

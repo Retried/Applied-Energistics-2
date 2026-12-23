@@ -40,6 +40,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -61,9 +62,13 @@ import appeng.core.localization.GuiText;
  */
 public class NumberEntryWidget extends GuiComponent implements ICompositeWidget {
 
-    private static final long[] STEPS = new long[] { 1, 10, 100, 1000 };
+    private static final long[] STEPS_1000 = new long[] { 1, 10, 100, 1000 };
+    private static final long[] STEPS_64 = new long[] { 1, 16, 32, 64 };
+    private final Component[] components1000;
+    private final Component[] components64;
     private static final Component PLUS = Component.literal("+");
     private static final Component MINUS = Component.literal("-");
+    private static final int UNIT_PADDING = 3;
     private final int errorTextColor;
     private final int normalTextColor;
 
@@ -86,6 +91,9 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
     private Rect2i bounds = new Rect2i(0, 0, 0, 0);
 
     private Rect2i textFieldBounds = Rects.ZERO;
+    private Point currentScreenOrigin = Point.ZERO;
+
+    private List<Button> amountButtons = List.of();
 
     public NumberEntryWidget(ScreenStyle style, NumberEntryType type) {
         this.errorTextColor = style.getColor(PaletteColor.TEXTFIELD_ERROR).toARGB();
@@ -117,6 +125,27 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
             }
         });
         validate();
+
+        components1000 = new Component[] {
+                makeLabel(PLUS, 0, true),
+                makeLabel(PLUS, 1, true),
+                makeLabel(PLUS, 2, true),
+                makeLabel(PLUS, 3, true),
+                makeLabel(MINUS, 0, true),
+                makeLabel(MINUS, 1, true),
+                makeLabel(MINUS, 2, true),
+                makeLabel(MINUS, 3, true),
+        };
+        components64 = new Component[] {
+                makeLabel(PLUS, 0, false),
+                makeLabel(PLUS, 1, false),
+                makeLabel(PLUS, 2, false),
+                makeLabel(PLUS, 3, false),
+                makeLabel(MINUS, 0, false),
+                makeLabel(MINUS, 1, false),
+                makeLabel(MINUS, 2, false),
+                makeLabel(MINUS, 3, false),
+        };
     }
 
     public void setOnConfirm(Runnable callback) {
@@ -138,8 +167,12 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
      */
     public void setTextFieldBounds(Rect2i bounds) {
         this.textFieldBounds = bounds;
-        this.textField.move(Point.fromTopLeft(bounds));
-        this.textField.resize(bounds.getWidth(), bounds.getHeight());
+        this.textField.move(currentScreenOrigin.move(bounds.getX(), bounds.getY()));
+        int unitWidth = 0;
+        if (this.type.unit() != null) {
+            unitWidth = Minecraft.getInstance().font.width(this.type.unit()) + UNIT_PADDING;
+        }
+        this.textField.resize(bounds.getWidth() - unitWidth, bounds.getHeight());
     }
 
     public void setTextFieldStyle(WidgetStyle style) {
@@ -190,25 +223,36 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
 
         List<Button> buttons = new ArrayList<>(9);
 
-        buttons.add(new Button(left, top, 22, 20, makeLabel(PLUS, STEPS[0]), btn -> addQty(STEPS[0])));
-        buttons.add(new Button(left + 28, top, 28, 20, makeLabel(PLUS, STEPS[1]), btn -> addQty(STEPS[1])));
-        buttons.add(new Button(left + 62, top, 32, 20, makeLabel(PLUS, STEPS[2]), btn -> addQty(STEPS[2])));
-        buttons.add(new Button(left + 100, top, 38, 20, makeLabel(PLUS, STEPS[3]), btn -> addQty(STEPS[3])));
+        buttons.add(new Button(left, top, 22, 20, components1000[0],
+                btn -> addQty(hasShiftOrControlDown() ? STEPS_64[0] : STEPS_1000[0])));
+        buttons.add(new Button(left + 28, top, 28, 20, components1000[1],
+                btn -> addQty(hasShiftOrControlDown() ? STEPS_64[1] : STEPS_1000[1])));
+        buttons.add(new Button(left + 62, top, 32, 20, components1000[2],
+                btn -> addQty(hasShiftOrControlDown() ? STEPS_64[2] : STEPS_1000[2])));
+        buttons.add(new Button(left + 100, top, 38, 20, components1000[3],
+                btn -> addQty(hasShiftOrControlDown() ? STEPS_64[3] : STEPS_1000[3])));
 
         // Need to add these now for sensible tab-order
         buttons.forEach(addWidget);
 
         // Placing this here will give a sensible tab order
-        var textFieldBounds = Rects.move(this.textFieldBounds, bounds.getX(), bounds.getY());
-        this.textField.move(Point.fromTopLeft(textFieldBounds));
-        this.textField.resize(textFieldBounds.getWidth(), textFieldBounds.getHeight());
+        this.currentScreenOrigin = Point.fromTopLeft(bounds);
+        setTextFieldBounds(this.textFieldBounds);
         screen.setInitialFocus(this.textField);
         addWidget.accept(this.textField);
 
-        buttons.add(new Button(left, top + 42, 22, 20, makeLabel(MINUS, STEPS[0]), btn -> addQty(-STEPS[0])));
-        buttons.add(new Button(left + 28, top + 42, 28, 20, makeLabel(MINUS, STEPS[1]), btn -> addQty(-STEPS[1])));
-        buttons.add(new Button(left + 62, top + 42, 32, 20, makeLabel(MINUS, STEPS[2]), btn -> addQty(-STEPS[2])));
-        buttons.add(new Button(left + 100, top + 42, 38, 20, makeLabel(MINUS, STEPS[3]), btn -> addQty(-STEPS[3])));
+        buttons.add(new Button(left, top + 42, 22, 20, components1000[4],
+                btn -> addQty(hasShiftOrControlDown() ? -STEPS_64[0] : -STEPS_1000[0])));
+        buttons.add(new Button(left + 28, top + 42, 28, 20, components1000[5],
+                btn -> addQty(hasShiftOrControlDown() ? -STEPS_64[1] : -STEPS_1000[1])));
+        buttons.add(new Button(left + 62, top + 42, 32, 20, components1000[6],
+                btn -> addQty(hasShiftOrControlDown() ? -STEPS_64[2] : -STEPS_1000[2])));
+        buttons.add(new Button(left + 100, top + 42, 38, 20, components1000[7],
+                btn -> addQty(hasShiftOrControlDown() ? -STEPS_64[3] : -STEPS_1000[3])));
+
+        // copy plus and minus buttons here to modify them easily when switching to different step size
+        // this will break if any other buttons are added beforehand
+        amountButtons = List.copyOf(buttons);
 
         // This element is not focusable
         if (!hideValidationIcon) {
@@ -228,6 +272,27 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
         this.validate();
 
         screen.changeFocus(true);
+    }
+
+    @Override
+    public void updateBeforeRender() {
+        Component[] messages = hasShiftOrControlDown() ? components64 : components1000;
+        for (int i = 0; i < amountButtons.size(); i++) {
+            amountButtons.get(i).setMessage(messages[i]);
+        }
+    }
+
+    private static boolean hasShiftOrControlDown() {
+        return Screen.hasShiftDown() || Screen.hasControlDown();
+    }
+
+    /**
+     * Returns whether the text field begins with an equals sign. This is used by crafting request screens in order to
+     * request just enough of an item to bring the total stored amount to the input amount, rather than requesting the
+     * input amount itself.
+     */
+    public boolean startsWithEquals() {
+        return textField.getValue().startsWith("=");
     }
 
     /**
@@ -253,6 +318,11 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
     public OptionalLong getLongValue() {
         var internalValue = getValueInternal();
         if (internalValue.isEmpty()) {
+            return OptionalLong.empty();
+        }
+
+        // Reject decimal values if the unit is integral
+        if (type.amountPerUnit() == 1 && internalValue.get().scale() > 0) {
             return OptionalLong.empty();
         }
 
@@ -282,7 +352,7 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
             newValue = minimum;
         } else if (newValue.compareTo(maximum) > 0) {
             newValue = maximum;
-        } else if (currentValue.compareTo(BigDecimal.ONE) == 0 && delta > 0 && delta % 10 == 0) {
+        } else if (currentValue.compareTo(BigDecimal.ONE) == 0 && delta > 1) {
             newValue = newValue.subtract(BigDecimal.ONE);
         }
         setValueInternal(newValue);
@@ -292,7 +362,11 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
      * Retrieves the numeric representation of the value entered by the user, if it is convertible.
      */
     private Optional<BigDecimal> getValueInternal() {
-        return MathExpressionParser.parse(textField.getValue(), decimalFormat);
+        var textValue = textField.getValue();
+        if (textValue.startsWith("=")) {
+            textValue = textValue.substring(1);
+        }
+        return MathExpressionParser.parse(textValue, decimalFormat);
     }
 
     /*
@@ -349,8 +423,9 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
         }
     }
 
-    private Component makeLabel(Component prefix, long amount) {
-        return prefix.plainCopy().append(decimalFormat.format(amount));
+    private Component makeLabel(Component prefix, int amountIndex, boolean useDecimalSteps) {
+        return prefix.plainCopy()
+                .append(decimalFormat.format(useDecimalSteps ? STEPS_1000[amountIndex] : STEPS_64[amountIndex]));
     }
 
     public void setHideValidationIcon(boolean hideValidationIcon) {
@@ -366,6 +441,7 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
             return;
         }
         this.type = type;
+        setTextFieldBounds(this.textFieldBounds);
         // Update the external with the now changed scaling
         if (onChange != null) {
             onChange.run();
@@ -390,12 +466,11 @@ public class NumberEntryWidget extends GuiComponent implements ICompositeWidget 
     public void drawBackgroundLayer(PoseStack poseStack, int zIndex, Rect2i bounds, Point mouse) {
         if (type.unit() != null) {
             var font = Minecraft.getInstance().font;
-            font.draw(
-                    poseStack,
-                    type.unit(),
-                    bounds.getX() + textFieldBounds.getX() + textFieldBounds.getWidth() + 3,
-                    bounds.getY() + textFieldBounds.getY() + (textFieldBounds.getHeight() - font.lineHeight) / 2f + 1,
-                    ChatFormatting.DARK_GRAY.getColor());
+            var x = bounds.getX() + textFieldBounds.getX() + textFieldBounds.getWidth()
+                    - font.width(type.unit());
+            var y = (int) (bounds.getY() + textFieldBounds.getY() + (textFieldBounds.getHeight() - font.lineHeight) / 2f
+                    + 1);
+            font.draw(poseStack, type.unit(), x, y, ChatFormatting.DARK_GRAY.getColor());
         }
     }
 

@@ -6,6 +6,7 @@ import mezz.jei.api.runtime.IJeiRuntime;
 
 import appeng.integration.abstraction.IJEI;
 
+@Deprecated(forRemoval = true)
 public class JeiRuntimeAdapter implements IJEI {
 
     private final IJeiRuntime runtime;

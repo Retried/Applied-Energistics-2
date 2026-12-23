@@ -23,9 +23,12 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 
 import appeng.api.parts.IPartHost;
 import appeng.core.sync.BasePacket;
+import appeng.hooks.HandledBlockAttackHook;
 
 /**
  * Packet sent when a player left-clicks on a part attached to a cable bus. This packet contains the hit position to
@@ -50,6 +53,13 @@ public class PartLeftClickPacket extends BasePacket {
 
     @Override
     public void serverPacketData(ServerPlayer player) {
+        // Fire event on the server to give protection mods a chance to cancel the interaction
+        var evt = new PlayerInteractEvent.LeftClickBlock(player, hitResult.getBlockPos(), hitResult.getDirection());
+        MinecraftForge.EVENT_BUS.post(evt);
+        if (evt.isCanceled() || evt.getResult() == net.minecraftforge.eventbus.api.Event.Result.DENY) {
+            return;
+        }
+
         var localPos = hitResult.getLocation().subtract(
                 hitResult.getBlockPos().getX(),
                 hitResult.getBlockPos().getY(),
@@ -57,12 +67,18 @@ public class PartLeftClickPacket extends BasePacket {
 
         if (player.level.getBlockEntity(hitResult.getBlockPos()) instanceof IPartHost partHost) {
             var selectedPart = partHost.selectPartLocal(localPos);
+            var handled = false;
             if (selectedPart.part != null) {
                 if (!alternateUseMode) {
-                    selectedPart.part.onClicked(player, localPos);
+                    handled = selectedPart.part.onClicked(player, localPos);
                 } else {
-                    selectedPart.part.onShiftClicked(player, localPos);
+                    handled = selectedPart.part.onShiftClicked(player, localPos);
                 }
+            } else if (selectedPart.facade != null) {
+                handled = selectedPart.facade.onClicked(player, localPos);
+            }
+            if (handled) {
+                HandledBlockAttackHook.markHandled(player, hitResult.getBlockPos());
             }
         }
     }

@@ -74,6 +74,7 @@ public final class Tooltips {
             case RIGHT -> ButtonToolTips.SideRight.text();
             case FRONT -> ButtonToolTips.SideFront.text();
             case BACK -> ButtonToolTips.SideBack.text();
+            case ANY -> ButtonToolTips.SideAny.text();
         };
     }
 
@@ -123,9 +124,11 @@ public final class Tooltips {
                         emptyingAction.description().copy().withStyle(NORMAL_TOOLTIP_TEXT)).withStyle(MUTED_COLOR));
     }
 
-    public static Component getSetAmountTooltip() {
-        return ButtonToolTips.ModifyAmountAction.text(Tooltips.getMouseButtonText(InputConstants.MOUSE_BUTTON_MIDDLE))
-                .withStyle(MUTED_COLOR);
+    /**
+     * @param keyName The display name of the mouse/key binding that opens the amount dialog (i.e. Pick Block).
+     */
+    public static Component getSetAmountTooltip(Component keyName) {
+        return ButtonToolTips.ModifyAmountAction.text(keyName).withStyle(MUTED_COLOR);
     }
 
     public static Component getMouseButtonText(int button) {
@@ -149,7 +152,7 @@ public final class Tooltips {
                 || what.getUnitSymbol() != null
                 // Damaged items always get their amount shown in the tooltip because
                 // the amount is sometimes hard to read superimposed on the damage bar
-                || what instanceof AEItemKey itemKey && itemKey.getItem().isBarVisible(itemKey.toStack());
+                || what instanceof AEItemKey itemKey && itemKey.getReadOnlyStack().isBarVisible();
     }
 
     public static Component getAmountTooltip(ButtonToolTips baseText, GenericStack stack) {
@@ -203,7 +206,10 @@ public final class Tooltips {
     public static final long[] DECIMAL_NUMS = new long[] { 1000L, 1000_000L, 1000_000_000L, 1000_000_000_000L,
             1000_000_000_000_000L,
             1000_000_000_000_000_000L };
-    public static final long[] BYTE_NUMS = new long[] { 1024L, 1024 * 1024L, 1024 * 1024 * 1024L, 1024 * 1024 * 1024L };
+    public static final long[] BYTE_NUMS = new long[] { 1024L, 1024 * 1024L, 1024 * 1024 * 1024L,
+            1024 * 1024 * 1024 * 1024L,
+            1024L * 1024 * 1024 * 1024 * 1024,
+            1024L * 1024 * 1024 * 1024 * 1024 * 1024 };
 
     public static Component ofAmount(GenericStack stack) {
         return Component.literal(stack.what().formatAmount(stack.amount(), AmountFormat.FULL))

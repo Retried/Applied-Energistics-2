@@ -23,6 +23,7 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -46,7 +47,6 @@ import appeng.api.networking.security.IActionSource;
 import appeng.api.parts.IPartCollisionHelper;
 import appeng.api.parts.IPartItem;
 import appeng.api.parts.IPartModel;
-import appeng.api.stacks.AEItemKey;
 import appeng.api.stacks.AEKey;
 import appeng.api.storage.IStorageMounts;
 import appeng.api.storage.IStorageProvider;
@@ -91,11 +91,17 @@ public class FormationPlanePart extends UpgradeablePart implements IStorageProvi
 
     protected final PlacementStrategy getPlacementStrategies() {
         if (placementStrategies == null) {
+            // Defer initialization until the grid exists
+            var node = getMainNode().getNode();
+            if (node == null) {
+                return PlacementStrategy.noop();
+            }
             var self = this.getHost().getBlockEntity();
             var pos = self.getBlockPos().relative(this.getSide());
             var side = getSide().getOpposite();
+            var owningPlayerId = getMainNode().getNode().getOwningPlayerProfileId();
             placementStrategies = StackWorldBehaviors.createPlacementStrategies(
-                    (ServerLevel) self.getLevel(), pos, side, self);
+                    (ServerLevel) self.getLevel(), pos, side, self, owningPlayerId);
         }
         return placementStrategies;
     }
@@ -157,6 +163,20 @@ public class FormationPlanePart extends UpgradeablePart implements IStorageProvi
         }
     }
 
+    @Override
+    public void onUpdateShape(Direction side) {
+        var ourSide = getSide();
+        // A block might have been changed in front of us
+        if (side.equals(ourSide)) {
+            if (!isClientSide()) {
+                getPlacementStrategies().clearBlocked();
+            }
+        } else if (ourSide.getAxis() != side.getAxis()) {
+            // Changes perpendicular to our side may change the connected plane model to change
+            connectionHelper.updateConnections();
+        }
+    }
+
     /**
      * Places the given stacks in-world and returns what couldn't be placed.
      *
@@ -167,18 +187,6 @@ public class FormationPlanePart extends UpgradeablePart implements IStorageProvi
         var placeBlock = this.getConfigManager().getSetting(Settings.PLACE_BLOCK);
 
         return getPlacementStrategies().placeInWorld(what, amount, type, placeBlock != YesNo.YES);
-    }
-
-    /**
-     * Indicates whether this formation plane supports placement of injected stacks as entities into the world.
-     */
-    public boolean supportsEntityPlacement() {
-        for (int i = 0; i < config.size(); i++) {
-            if (AEItemKey.is(config.getKey(i))) {
-                return true;
-            }
-        }
-        return false;
     }
 
     @Override

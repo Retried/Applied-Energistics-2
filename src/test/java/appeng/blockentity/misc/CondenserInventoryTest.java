@@ -34,7 +34,7 @@ class CondenserInventoryTest {
         var inv = storageAccessor.getInventory(new BaseActionSource());
         assertThat(inv).isNotNull();
         assertThat(inv).isInstanceOf(CondenserInventory.class);
-        assertThat(inv.getAvailableStacks()).isEmpty();
+        assertThat(storageAccessor.getInventory(null).getAvailableStacks()).isEmpty();
 
         CondenserOutput.SINGULARITY.requiredPower = 256000;
 
@@ -43,10 +43,10 @@ class CondenserInventoryTest {
         be.addPower(99999999999.0);
 
         var singularity = AEItemKey.of(AEItems.SINGULARITY.asItem());
-        assertThat(inv.getAvailableStacks())
+        assertThat(storageAccessor.getInventory(null).getAvailableStacks())
                 .extracting(Map.Entry::getKey)
                 .containsOnly(singularity);
-        assertThat(inv.getAvailableStacks().get(singularity)).isEqualTo(2);
+        assertThat(storageAccessor.getInventory(null).getAvailableStacks().get(singularity)).isEqualTo(2);
         assertThat(inv.isPreferredStorageFor(singularity, new BaseActionSource())).isFalse();
     }
 
@@ -76,5 +76,62 @@ class CondenserInventoryTest {
         // test item insert via transfer API
         be.getExternalInv().insertItem(0, AEItems.MATTER_BALL.stack(), false);
         assertThat(be.getStoredPower()).isEqualTo(8 + 1 + 8 + 1);
+    }
+
+    @Test
+    void testRejectionWhenOutputFull() {
+        var matterBall = AEItemKey.of(AEItems.MATTER_BALL.stack());
+        var requiredPower = 256;
+        CondenserOutput.MATTER_BALLS.requiredPower = requiredPower;
+
+        be.getConfigManager().putSetting(Settings.CONDENSER_OUTPUT, CondenserOutput.MATTER_BALLS);
+        be.getInternalInventory().setItemDirect(2, AEItems.CELL_COMPONENT_1K.stack());
+
+        for (var i = 0; i < 64; i++) {
+            storageAccessor.getInventory(null).insert(matterBall, requiredPower, Actionable.MODULATE,
+                    new BaseActionSource());
+        }
+
+        assertThat(storageAccessor.getInventory(null).getAvailableStacks().get(matterBall)).isEqualTo(64);
+        assertThat(be.getStoredPower()).isZero();
+
+        assertThat(
+                storageAccessor.getInventory(null).insert(matterBall, 1, Actionable.MODULATE, new BaseActionSource()))
+                        .isZero();
+    }
+
+    /**
+     * If only part of the producible output fits into the output slot, only the power for that part is consumed.
+     */
+    @Test
+    void testPartialOutputWhenSlotAlmostFull() {
+        var requiredPower = 256;
+        CondenserOutput.MATTER_BALLS.requiredPower = requiredPower;
+
+        be.getConfigManager().putSetting(Settings.CONDENSER_OUTPUT, CondenserOutput.MATTER_BALLS);
+        be.getInternalInventory().setItemDirect(2, AEItems.CELL_COMPONENT_1K.stack());
+        be.getOutputSlot().setItemDirect(0, AEItems.MATTER_BALL.stack(63));
+
+        be.addPower(requiredPower * 2);
+
+        assertThat(be.getOutputSlot().getStackInSlot(0).getCount()).isEqualTo(64);
+        assertThat(be.getStoredPower()).isEqualTo(requiredPower);
+    }
+
+    /**
+     * If the stored power is enough for more than a full stack, a full stack is produced and the rest is kept.
+     */
+    @Test
+    void testOutputCappedAtStackSize() {
+        var requiredPower = 256;
+        CondenserOutput.MATTER_BALLS.requiredPower = requiredPower;
+
+        be.getConfigManager().putSetting(Settings.CONDENSER_OUTPUT, CondenserOutput.MATTER_BALLS);
+        be.getInternalInventory().setItemDirect(2, AEItems.CELL_COMPONENT_16K.stack());
+
+        be.addPower(requiredPower * 100);
+
+        assertThat(be.getOutputSlot().getStackInSlot(0).getCount()).isEqualTo(64);
+        assertThat(be.getStoredPower()).isEqualTo(requiredPower * 36);
     }
 }

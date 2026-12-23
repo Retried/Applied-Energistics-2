@@ -32,7 +32,6 @@ import javax.annotation.OverridingMethodsMustInvokeSuper;
 
 import com.google.common.base.Stopwatch;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.InputConstants.Key;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 
@@ -372,7 +371,13 @@ public abstract class AEBaseScreen<T extends AEBaseMenu> extends AbstractContain
             if (i == 0) {
                 formattedLines.add(lines.get(i).copy().withStyle(s -> s.withColor(ChatFormatting.WHITE)));
             } else {
-                formattedLines.add(lines.get(i));
+                formattedLines.add(lines.get(i).copy().withStyle(s -> {
+                    if (s.getColor() != null) {
+                        return s;
+                    } else {
+                        return s.withColor(ChatFormatting.GRAY);
+                    }
+                }));
             }
         }
         drawTooltip(poseStack, x, y, formattedLines);
@@ -508,6 +513,14 @@ public abstract class AEBaseScreen<T extends AEBaseMenu> extends AbstractContain
     public boolean mouseClicked(double xCoord, double yCoord, int btn) {
         this.drag_click.clear();
 
+        // Handler for Pick Block mouse click in Survival mode
+        // (Key presses & Creative clicks all reach slotClicked handler as CLONE slot clicks)
+        var pickBlockButton = InputConstants.Type.MOUSE.getOrCreate(btn);
+        if (getMinecraft().options.keyPickItem.isActiveAndMatches(pickBlockButton)
+                && handlePickBlock(this.findSlot(xCoord, yCoord))) {
+            return true;
+        }
+
         // Forward right-clicks as-if they were left-clicks
         if (btn == 1) {
             handlingRightClick = true;
@@ -536,6 +549,15 @@ public abstract class AEBaseScreen<T extends AEBaseMenu> extends AbstractContain
         }
 
         return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    /**
+     * Called when the player uses the Pick Block binding (mouse button or key) while hovering the given slot.
+     *
+     * @return whether the event was handled and should not be processed further
+     */
+    protected boolean handlePickBlock(@Nullable Slot slot) {
+        return false;
     }
 
     @Override
@@ -578,6 +600,23 @@ public abstract class AEBaseScreen<T extends AEBaseMenu> extends AbstractContain
             return;
         }
 
+        if (clickType == ClickType.CLONE) {
+            // Pick Block bound to a keyboard key, or to a mouse button in Creative
+            if (handlePickBlock(slot)) {
+                return;
+            }
+
+            // Cloning would empty a FakeSlot
+            if (slot instanceof FakeSlot) {
+                return;
+            }
+
+            // Wrapped stacks (fluids, etc.) cannot be cloned into the player's hand
+            if (slot != null && GenericStack.isWrapped(slot.getItem())) {
+                return;
+            }
+        }
+
         if (this.drag_click.size() <= 1
                 && mouseButton == InputConstants.MOUSE_BUTTON_RIGHT
                 && getEmptyingAction(slot, menu.getCarried()) != null) {
@@ -602,6 +641,8 @@ public abstract class AEBaseScreen<T extends AEBaseMenu> extends AbstractContain
             InventoryAction action;
             if (hasShiftDown()) {
                 action = InventoryAction.CRAFT_SHIFT;
+            } else if (InputConstants.isKeyDown(getMinecraft().getWindow().getWindow(), GLFW.GLFW_KEY_SPACE)) {
+                action = InventoryAction.CRAFT_ALL;
             } else {
                 // Craft stack on right-click, craft single on left-click
                 action = mouseButton == 1 ? InventoryAction.CRAFT_STACK : InventoryAction.CRAFT_ITEM;
@@ -613,8 +654,7 @@ public abstract class AEBaseScreen<T extends AEBaseMenu> extends AbstractContain
             return;
         }
 
-        if (slot != null &&
-                InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), GLFW.GLFW_KEY_SPACE)) {
+        if (slot != null && InputConstants.isKeyDown(getMinecraft().getWindow().getWindow(), GLFW.GLFW_KEY_SPACE)) {
             int slotNum = slot.index;
             final InventoryActionPacket p = new InventoryActionPacket(InventoryAction.MOVE_REGION, slotNum, 0);
             NetworkHandler.instance().sendToServer(p);
@@ -661,23 +701,24 @@ public abstract class AEBaseScreen<T extends AEBaseMenu> extends AbstractContain
         return super.hasClickedOutside(mouseX, mouseY, screenX, screenY, button);
     }
 
-    @Override
-    protected boolean checkHotbarKeyPressed(int keyCode, int scanCode) {
-        return checkHotbarKeys(InputConstants.getKey(keyCode, scanCode));
-    }
-
     protected LocalPlayer getPlayer() {
         // Our UIs are usually not opened when not in-game, so this should not be a
         // problem
         return Objects.requireNonNull(getMinecraft().player);
     }
 
-    protected boolean checkHotbarKeys(Key input) {
+    @Override
+    protected boolean checkHotbarKeyPressed(int keyCode, int scanCode) {
         final Slot theSlot = this.getSlotUnderMouse();
 
         if (getMenu().getCarried().isEmpty() && theSlot != null) {
+            if (this.minecraft.options.keySwapOffhand.matches(keyCode, scanCode)) {
+                this.slotClicked(theSlot, theSlot.index, Inventory.SLOT_OFFHAND, ClickType.SWAP);
+                return true;
+            }
+
             for (int j = 0; j < 9; ++j) {
-                if (getMinecraft().options.keyHotbarSlots[j].matches(input.getValue(), -1)) {
+                if (getMinecraft().options.keyHotbarSlots[j].matches(keyCode, scanCode)) {
                     final List<Slot> slots = this.getInventorySlots();
                     for (Slot s : slots) {
                         if (s.slot == j && s.container == this.menu.getPlayerInventory()

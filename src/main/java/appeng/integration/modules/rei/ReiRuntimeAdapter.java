@@ -26,6 +26,7 @@ import me.shedaniel.rei.api.client.REIRuntime;
 
 import appeng.integration.abstraction.IREI;
 
+@Deprecated(forRemoval = true)
 class ReiRuntimeAdapter implements IREI {
 
     private final REIRuntime runtime;

@@ -8,8 +8,7 @@ import appeng.client.gui.AESubScreen;
 import appeng.client.gui.widgets.AECheckbox;
 import appeng.client.gui.widgets.TabButton;
 import appeng.core.localization.GuiText;
-import appeng.integration.abstraction.JEIFacade;
-import appeng.integration.abstraction.REIFacade;
+import appeng.integration.abstraction.ItemListMod;
 import appeng.menu.SlotSemantics;
 import appeng.menu.me.common.MEStorageMenu;
 
@@ -26,7 +25,6 @@ public class TerminalSettingsScreen<C extends MEStorageMenu> extends AESubScreen
     private final AECheckbox autoFocusCheckbox;
     private final AECheckbox syncWithExternalCheckbox;
     private final AECheckbox clearExternalCheckbox;
-    private final AECheckbox searchTooltipsCheckbox;
 
     public TerminalSettingsScreen(MEStorageScreen<C> parent) {
         super(parent, "/screens/terminals/terminal_settings.json");
@@ -35,15 +33,12 @@ public class TerminalSettingsScreen<C extends MEStorageMenu> extends AESubScreen
 
         Component externalSearchMod;
         boolean hasExternalSearch;
-        if (JEIFacade.instance().isEnabled()) {
-            externalSearchMod = Component.literal("JEI");
-            hasExternalSearch = true;
-        } else if (REIFacade.instance().isEnabled()) {
-            externalSearchMod = Component.literal("REI");
+        if (ItemListMod.isEnabled()) {
+            externalSearchMod = Component.literal(ItemListMod.getShortName());
             hasExternalSearch = true;
         } else {
-            // User doesn't have either, so disable the buttons but show what *would* be possible
-            externalSearchMod = Component.literal("JEI/REI");
+            // User doesn't have any, so disable the buttons but show what *would* be possible
+            externalSearchMod = Component.literal("JEI/REI/EMI");
             hasExternalSearch = false;
         }
 
@@ -62,8 +57,6 @@ public class TerminalSettingsScreen<C extends MEStorageMenu> extends AESubScreen
         useExternalSearchRadio.setRadio(true);
         useExternalSearchRadio.active = hasExternalSearch;
 
-        searchTooltipsCheckbox = widgets.addCheckbox("searchTooltipsCheckbox",
-                GuiText.SearchSettingsSearchTooltips.text(), this::save);
         rememberCheckbox = widgets.addCheckbox("rememberCheckbox", GuiText.SearchSettingsRememberSearch.text(),
                 this::save);
         autoFocusCheckbox = widgets.addCheckbox("autoFocusCheckbox", GuiText.SearchSettingsAutoFocus.text(),
@@ -116,7 +109,6 @@ public class TerminalSettingsScreen<C extends MEStorageMenu> extends AESubScreen
         autoFocusCheckbox.setSelected(config.isAutoFocusSearch());
         syncWithExternalCheckbox.setSelected(config.isSyncWithExternalSearch());
         clearExternalCheckbox.setSelected(config.isClearExternalSearchOnOpen());
-        searchTooltipsCheckbox.setSelected(config.isSearchTooltips());
 
         rememberCheckbox.visible = useInternalSearchRadio.isSelected();
         autoFocusCheckbox.visible = useInternalSearchRadio.isSelected();
@@ -131,7 +123,6 @@ public class TerminalSettingsScreen<C extends MEStorageMenu> extends AESubScreen
         config.setAutoFocusSearch(autoFocusCheckbox.isSelected());
         config.setSyncWithExternalSearch(syncWithExternalCheckbox.isSelected());
         config.setClearExternalSearchOnOpen(clearExternalCheckbox.isSelected());
-        config.setSearchTooltips(searchTooltipsCheckbox.isSelected());
         config.setPinAutoCraftedItems(pinAutoCraftedItemsCheckbox.isSelected());
         config.setNotifyForFinishedCraftingJobs(notifyForFinishedCraftingJobsCheckbox.isSelected());
         config.setClearGridOnClose(clearGridOnCloseCheckbox.isSelected());

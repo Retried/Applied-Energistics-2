@@ -23,6 +23,7 @@ import java.util.List;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -88,7 +89,10 @@ public class NetworkStatusScreen extends AEBaseScreen<NetworkStatusMenu> {
         final int viewEnd = viewStart + COLUMNS * ROWS;
 
         List<Component> tooltip = null;
-        List<MachineGroup> machines = status.getGroupedMachines();
+        List<MachineGroup> machines = new ArrayList<>(status.getGroupedMachines());
+        // Sort anything with a classifier to the front
+        machines.sort(MachineGroup.COMPARATOR);
+
         for (int i = viewStart; i < Math.min(viewEnd, machines.size()); i++) {
             MachineGroup entry = machines.get(i);
 
@@ -99,6 +103,10 @@ public class NetworkStatusScreen extends AEBaseScreen<NetworkStatusMenu> {
             int itemX = cellX + CELL_WIDTH - 17;
             int itemY = cellY + 1;
 
+            if (entry.isMissingChannel()) {
+                fill(poseStack, cellX, cellY, cellX + CELL_WIDTH, cellY + CELL_HEIGHT, 0xffff5555);
+            }
+
             drawMachineCount(poseStack, itemX, cellY, entry.getCount());
 
             AEStackRendering.drawInGui(Minecraft.getInstance(), poseStack, itemX, itemY, getBlitOffset(),
@@ -108,11 +116,18 @@ public class NetworkStatusScreen extends AEBaseScreen<NetworkStatusMenu> {
             if (isHovering(cellX, cellY, CELL_WIDTH, CELL_HEIGHT, mouseX, mouseY)) {
                 tooltip = new ArrayList<>();
                 tooltip.add(entry.getDisplay().getDisplayName());
+                if (entry.isMissingChannel()) {
+                    tooltip.add(GuiText.NoChannel.text().withStyle(ChatFormatting.RED));
+                }
 
                 tooltip.add(GuiText.Installed.text(entry.getCount()));
                 if (entry.getIdlePowerUsage() > 0) {
                     tooltip.add(GuiText.EnergyDrain
                             .text(Platform.formatPower(entry.getIdlePowerUsage(), true)));
+                }
+                if (entry.getPowerGenerationCapacity() > 0) {
+                    tooltip.add(GuiText.EnergyGenerationCapacity
+                            .text(Platform.formatPower(entry.getPowerGenerationCapacity(), true)));
                 }
             }
 
