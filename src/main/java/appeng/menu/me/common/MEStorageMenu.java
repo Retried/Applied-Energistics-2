@@ -82,7 +82,6 @@ import appeng.menu.ToolboxMenu;
 import appeng.menu.guisync.GuiSync;
 import appeng.menu.implementations.MenuTypeBuilder;
 import appeng.menu.me.crafting.CraftAmountMenu;
-import appeng.menu.me.interaction.StackInteractions;
 import appeng.menu.slot.AppEngSlot;
 import appeng.menu.slot.RestrictedInputSlot;
 import appeng.util.ConfigManager;
@@ -475,16 +474,14 @@ public class MEStorageMenu extends AEBaseMenu
             case FILL_ITEM_MOVE_TO_PLAYER -> tryFillContainerItem(clickedKey, true, false);
             case FILL_ENTIRE_ITEM -> tryFillContainerItem(clickedKey, false, true);
             case FILL_ENTIRE_ITEM_MOVE_TO_PLAYER -> tryFillContainerItem(clickedKey, true, true);
-            case EMPTY_ITEM ->
-                handleEmptyHeldItem(
-                        (what, amount, mode) -> StorageHelper.poweredInsert(powerSource, storage, what, amount,
-                                getActionSource(), mode),
-                        false);
-            case EMPTY_ENTIRE_ITEM ->
-                handleEmptyHeldItem(
-                        (what, amount, mode) -> StorageHelper.poweredInsert(powerSource, storage, what, amount,
-                                getActionSource(), mode),
-                        true);
+            case EMPTY_ITEM -> handleEmptyHeldItem(
+                    (what, amount, mode) -> StorageHelper.poweredInsert(powerSource, storage, what, amount,
+                            getActionSource(), mode),
+                    false);
+            case EMPTY_ENTIRE_ITEM -> handleEmptyHeldItem(
+                    (what, amount, mode) -> StorageHelper.poweredInsert(powerSource, storage, what, amount,
+                            getActionSource(), mode),
+                    true);
         }
 
         // Handle interactions where the player wants to put something into the network

@@ -689,6 +689,11 @@ public class CableBusContainer implements AEMultiBlockEntity, ICableBusContainer
                 return true;
             }
             return p.part.onActivate(player, hand, pos);
+        } else if (p != null && p.facade != null && p.facade.onActivate(player, hand, pos)) {
+            // facade changed state
+            markForSave();
+            markForUpdate();
+            return true;
         }
         return false;
     }

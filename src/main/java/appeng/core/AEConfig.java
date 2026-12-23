@@ -315,10 +315,6 @@ public final class AEConfig {
     }
 
     // Getters
-    public boolean isBlockEntityFacadesEnabled() {
-        return COMMON.allowBlockEntityFacades.get();
-    }
-
     public boolean isDebugToolsEnabled() {
         return COMMON.debugTools.get();
     }
@@ -637,7 +633,6 @@ public final class AEConfig {
         public final IntegerOption formationPlaneEntityLimit;
         public final IntegerOption craftingCalculationTimePerTick;
         public final BooleanOption craftingSimulatedExtraction;
-        public final BooleanOption allowBlockEntityFacades;
         public final BooleanOption debugTools;
         public final BooleanOption matterCannonBlockDamage;
         public final BooleanOption tinyTntBlockDamage;
@@ -722,10 +717,6 @@ public final class AEConfig {
 
             ConfigSection automation = root.subsection("automation");
             formationPlaneEntityLimit = automation.addInt("formationPlaneEntityLimit", 128);
-
-            ConfigSection facades = root.subsection("facades");
-            allowBlockEntityFacades = facades.addBoolean("allowBlockEntities", false,
-                    "Unsupported: Allows whitelisting block entities as facades. Could work, have render issues, or corrupt your world. USE AT YOUR OWN RISK.");
 
             ConfigSection craftingCPU = root.subsection("craftingCPU");
             this.craftingCalculationTimePerTick = craftingCPU.addInt("craftingCalculationTimePerTick", 5);

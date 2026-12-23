@@ -72,6 +72,8 @@ public class PartLeftClickPacket extends BasePacket {
                 } else {
                     selectedPart.part.onShiftClicked(player, localPos);
                 }
+            } else if (selectedPart.facade != null) {
+                selectedPart.facade.onClicked(player, localPos);
             }
         }
     }

@@ -59,7 +59,8 @@ public class BlockDropProvider extends BlockLoot implements IAE2DataProvider {
     private final Map<Block, Function<Block, LootTable.Builder>> overrides = ImmutableMap.<Block, Function<Block, LootTable.Builder>>builder()
             .put(AEBlocks.MATRIX_FRAME.block(), $ -> LootTable.lootTable())
             .put(AEBlocks.MYSTERIOUS_CUBE.block(), BlockDropProvider::mysteriousCube)
-            // Budding quartz degrades by 1 without silk touch, and does not degrade with silk touch, unless it's flawless.
+            // Budding quartz degrades by 1 without silk touch, and does not degrade with silk touch, unless it's
+            // flawless.
             .put(AEBlocks.FLAWLESS_BUDDING_QUARTZ.block(), b -> createSingleItemTable(AEBlocks.FLAWED_BUDDING_QUARTZ))
             .put(AEBlocks.FLAWED_BUDDING_QUARTZ.block(), buddingQuartz(AEBlocks.CHIPPED_BUDDING_QUARTZ))
             .put(AEBlocks.CHIPPED_BUDDING_QUARTZ.block(), buddingQuartz(AEBlocks.DAMAGED_BUDDING_QUARTZ))

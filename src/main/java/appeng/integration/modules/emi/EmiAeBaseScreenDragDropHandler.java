@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+
 import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.gui.screens.Screen;
 
@@ -17,7 +18,7 @@ class EmiAeBaseScreenDragDropHandler implements EmiDragDropHandler<Screen> {
 
     @Override
     public boolean dropStack(Screen screen, EmiIngredient emiIngredient, int x, int y) {
-        if (!(screen instanceof AEBaseScreen<?> aeScreen)) {
+        if (!(screen instanceof AEBaseScreen<?>aeScreen)) {
             return false;
         }
 
@@ -40,7 +41,7 @@ class EmiAeBaseScreenDragDropHandler implements EmiDragDropHandler<Screen> {
 
     @Override
     public void render(Screen screen, EmiIngredient dragged, PoseStack poseStack, int mouseX, int mouseY, float delta) {
-        if (!(screen instanceof AEBaseScreen<?> aeScreen)) {
+        if (!(screen instanceof AEBaseScreen<?>aeScreen)) {
             return;
         }
 

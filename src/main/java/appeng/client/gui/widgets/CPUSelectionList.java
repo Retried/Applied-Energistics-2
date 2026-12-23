@@ -216,7 +216,7 @@ public class CPUSelectionList extends GuiComponent implements ICompositeWidget {
 
                 // Draw a bar at the bottom of the button to indicate job progress
                 var progress = (int) (cpu.progress() * (buttonBg.getSrcWidth() - 1));
-                fill(poseStack, 
+                fill(poseStack,
                         x + 1,
                         y + buttonBg.getSrcHeight() - 2,
                         x + progress,

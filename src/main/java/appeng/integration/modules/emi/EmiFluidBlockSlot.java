@@ -3,6 +3,7 @@ package appeng.integration.modules.emi;
 import java.util.List;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.Fluids;
 
@@ -28,7 +29,8 @@ class EmiFluidBlockSlot extends SlotWidget {
     @Override
     public void drawStack(PoseStack poseStack, int mouseX, int mouseY, float delta) {
         Bounds bounds = getBounds();
-        FluidBlockRendering.render(poseStack, getCurrentFluid(), bounds.x(), bounds.y(), bounds.width(), bounds.height());
+        FluidBlockRendering.render(poseStack, getCurrentFluid(), bounds.x(), bounds.y(), bounds.width(),
+                bounds.height());
     }
 
     private Fluid getCurrentFluid() {

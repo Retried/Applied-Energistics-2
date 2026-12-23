@@ -94,7 +94,8 @@ public class InitStackRenderHandlers {
             // Rotate the normal matrix a little for nicer lighting.
             poseStack.last().normal().mul(Vector3f.XN.rotationDegrees(45f));
 
-            Minecraft.getInstance().getItemRenderer().renderStatic(what.getReadOnlyStack(), ItemTransforms.TransformType.GUI,
+            Minecraft.getInstance().getItemRenderer().renderStatic(what.getReadOnlyStack(),
+                    ItemTransforms.TransformType.GUI,
                     combinedLight, OverlayTexture.NO_OVERLAY, poseStack, buffers, 0);
 
             poseStack.popPose();

@@ -25,10 +25,13 @@ import org.apache.commons.lang3.StringUtils;
 
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 import appeng.api.implementations.items.IFacadeItem;
 import appeng.api.parts.IFacadeContainer;
@@ -45,6 +48,14 @@ public class FacadeContainer implements IFacadeContainer {
      */
     private static final String[] NBT_KEY_NAMES = Arrays.stream(Direction.values())
             .map(d -> "facade" + StringUtils.capitalize(d.getSerializedName()))
+            .toArray(String[]::new);
+
+    /**
+     * Key names to store the block state shown by a facade. Only present if it differs from the default state. The item
+     * is always stored separately to stay compatible with worlds saved by versions that don't support this.
+     */
+    private static final String[] NBT_KEY_STATE_NAMES = Arrays.stream(NBT_KEY_NAMES)
+            .map(name -> name + "State")
             .toArray(String[]::new);
 
     /**
@@ -107,7 +118,12 @@ public class FacadeContainer implements IFacadeContainer {
                 var is = ItemStack.of(facadeTag);
                 if (!is.isEmpty()) {
                     if (is.getItem() instanceof IFacadeItem facadeItem) {
-                        this.storage.setFacade(side, facadeItem.createPartFromItemStack(is, side));
+                        var facade = facadeItem.createPartFromItemStack(is, side);
+                        var stateKey = NBT_KEY_STATE_NAMES[side.ordinal()];
+                        if (facade instanceof FacadePart facadePart && c.contains(stateKey, Tag.TAG_COMPOUND)) {
+                            facadePart.setBlockState(NbtUtils.readBlockState(c.getCompound(stateKey)));
+                        }
+                        this.storage.setFacade(side, facade);
                     }
                 }
             }
@@ -117,10 +133,18 @@ public class FacadeContainer implements IFacadeContainer {
     @Override
     public void writeToNBT(CompoundTag c) {
         for (var side : Direction.values()) {
-            if (this.storage.getFacade(side) != null) {
+            var facade = this.storage.getFacade(side);
+            var stateKey = NBT_KEY_STATE_NAMES[side.ordinal()];
+            c.remove(stateKey);
+            if (facade != null) {
                 var data = new CompoundTag();
-                this.storage.getFacade(side).getItemStack().save(data);
+                facade.getItemStack().save(data);
                 c.put(NBT_KEY_NAMES[side.ordinal()], data);
+
+                var blockState = facade.getBlockState();
+                if (blockState != blockState.getBlock().defaultBlockState()) {
+                    c.put(stateKey, NbtUtils.writeBlockState(blockState));
+                }
             }
         }
     }
@@ -138,9 +162,16 @@ public class FacadeContainer implements IFacadeContainer {
 
                 final FacadeItem ifa = AEItems.FACADE.asItem();
                 final ItemStack facade = ifa.createFromID(id);
+                final BlockState blockState = Block.stateById(out.readVarInt());
                 if (facade != null) {
-                    changed = changed || this.storage.getFacade(side) == null;
-                    this.storage.setFacade(side, ifa.createPartFromItemStack(facade, side));
+                    var newFacade = ifa.createPartFromItemStack(facade, side);
+                    if (newFacade != null) {
+                        newFacade.setBlockState(blockState);
+                    }
+                    var oldFacade = this.storage.getFacade(side);
+                    changed = changed || oldFacade == null
+                            || newFacade != null && oldFacade.getBlockState() != newFacade.getBlockState();
+                    this.storage.setFacade(side, newFacade);
                 }
             } else {
                 changed = changed || this.storage.getFacade(side) != null;
@@ -166,6 +197,7 @@ public class FacadeContainer implements IFacadeContainer {
             if (part != null) {
                 final int itemID = Item.getId(part.getItem());
                 out.writeVarInt(itemID);
+                out.writeVarInt(Block.getId(part.getBlockState()));
             }
         }
     }

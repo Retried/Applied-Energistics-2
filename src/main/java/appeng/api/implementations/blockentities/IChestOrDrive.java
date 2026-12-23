@@ -30,8 +30,8 @@ import net.minecraft.world.item.Item;
 import appeng.api.networking.security.IActionHost;
 import appeng.api.storage.MEStorage;
 import appeng.api.storage.cells.CellState;
-import appeng.api.util.IOrientable;
 import appeng.api.storage.cells.StorageCell;
+import appeng.api.util.IOrientable;
 
 public interface IChestOrDrive extends IOrientable, IActionHost {
 

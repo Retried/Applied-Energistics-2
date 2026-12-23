@@ -20,7 +20,6 @@ import net.minecraft.world.level.Level;
 import appeng.core.localization.GuiText;
 import appeng.core.localization.Tooltips;
 import appeng.items.parts.PartItem;
-import appeng.util.EnchantmentUtil;
 
 /**
  * Special part item for {@link AnnihilationPlanePart} to handle enchants and extended tooltips.

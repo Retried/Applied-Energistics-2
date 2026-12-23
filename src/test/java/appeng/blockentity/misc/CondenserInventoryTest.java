@@ -88,12 +88,15 @@ class CondenserInventoryTest {
         be.getInternalInventory().setItemDirect(2, AEItems.CELL_COMPONENT_1K.stack());
 
         for (var i = 0; i < 64; i++) {
-            storageAccessor.getInventory(null).insert(matterBall, requiredPower, Actionable.MODULATE, new BaseActionSource());
+            storageAccessor.getInventory(null).insert(matterBall, requiredPower, Actionable.MODULATE,
+                    new BaseActionSource());
         }
 
         assertThat(storageAccessor.getInventory(null).getAvailableStacks().get(matterBall)).isEqualTo(64);
         assertThat(be.getStoredPower()).isZero();
 
-        assertThat(storageAccessor.getInventory(null).insert(matterBall, 1, Actionable.MODULATE, new BaseActionSource())).isZero();
+        assertThat(
+                storageAccessor.getInventory(null).insert(matterBall, 1, Actionable.MODULATE, new BaseActionSource()))
+                        .isZero();
     }
 }

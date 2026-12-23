@@ -8,10 +8,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
 
+import javax.annotation.Nullable;
+
 import com.google.common.math.LongMath;
 
 import org.apache.commons.lang3.tuple.Pair;
-import javax.annotation.Nullable;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.world.item.ItemStack;
