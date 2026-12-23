@@ -376,6 +376,7 @@ mixin {
 // Artifacts
 processResources {
     exclude '.cache'
+    inputs.property 'version', version
 
     filesMatching("META-INF/mods.toml") {
         expand 'minecraft_version': project.minecraft_version_range, 'forge_version': project.forge_version_range,
